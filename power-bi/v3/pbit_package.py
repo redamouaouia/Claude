@@ -5,7 +5,7 @@ import sys
 import zipfile
 
 # Parts of a .pbix that a template does not have (data, credentials) or that are rebuilt for the new model.
-REPLACED = {"Version", "[Content_Types].xml", "DataModel", "SecurityBindings", "DiagramLayout"}
+REPLACED = {"Version", "[Content_Types].xml", "DataModel", "DataModelSchema", "SecurityBindings", "DiagramLayout"}
 PREFIX = "Report/definition/"
 
 

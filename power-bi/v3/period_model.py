@@ -69,9 +69,10 @@ PERIOD_MEASURES = [
 
 
 def write_model(work, settings):
-    """The whole model of the report: Quality Tracker with all its measures, the two Cpk lists and Period."""
+    """The whole model of the report: Quality Tracker with all its measures, the two Cpk lists, Period and the list
+    of the filters of the More filters recap."""
     measures = (cm.CPK_MEASURES + cm.HOME_MEASURES + PERIOD_MEASURES + tm.TREND_MEASURES + om.OVERVIEW_MEASURES
                 + cu.CUMUL_MEASURES + fm.FILTER_MEASURES)
     return bt.write_model(work, settings, extra_measures=measures,
-                          extra_tables=cm.extra_tables() + [PERIOD_TABLE], policy=cm.QT_POLICY,
+                          extra_tables=cm.extra_tables() + [PERIOD_TABLE] + fm.extra_tables(), policy=cm.QT_POLICY,
                           relationships=RELATIONSHIPS)

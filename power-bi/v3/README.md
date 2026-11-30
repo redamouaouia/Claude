@@ -307,6 +307,22 @@ Les segments sont espacés pour leur faire de la place, et *Reset* / *Close* des
 `add_selection_reminders.py` part du `.pbix` V20 du client. Le modèle reçoit les mesures, donc la sortie est un modèle
 `.pbit` : `out/Plant visual management dashboard V21.pbit`.
 
+## V22 : récapitulatif des autres filtres dans More filters
+
+En bas du panneau *More filters*, un tableau « Other filters | Selection » liste les filtres qui ont une sélection et
+qui ne sont pas dans le panneau. Ce sont ceux de la barre de la page (Plant, Part, Test, Process, Characteristic,
+Inspection reason, Date) et ceux choisis sur une autre page (synchronisés). Pour chacun, il donne ses trois premières
+valeurs (coupées à 24 caractères) puis le nombre des autres, ou les dates choisies. La période y est toujours, car elle
+s'applique toujours (*Year* par défaut). Les filtres du panneau gardent leur rappel sous leur segment (V21). Le tableau
+s'ouvre et se ferme avec le panneau. *Reset* et *Close* passent en bas du panneau.
+
+Le modèle reçoit la table `Filter List` : la liste des filtres, sans relation. La mesure `Filter Selection` donne la
+sélection du filtre de chaque ligne et reste vide sans sélection, donc la ligne disparaît. `Other Filters 1` à `4`
+retirent les filtres du panneau de chaque page (`filters_model.py`).
+
+`add_filter_recap.py` part du `.pbix` V21 (ou du `.pbit` V21). La sortie est un modèle `.pbit` :
+`out/Plant visual management dashboard V22.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -415,6 +431,11 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
 16. Rappel de la sélection dans More filters (V21), sur le `.pbix` V20 :
     ```bash
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_selection_reminders.py "<V20.pbix>" --range 2026-11-01 2026-12-01
+    ```
+
+17. Récapitulatif des autres filtres dans More filters (V22), sur le `.pbix` ou le `.pbit` V21 :
+    ```bash
+    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_filter_recap.py "<V21.pbix>" --range 2026-11-01 2026-12-01
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
