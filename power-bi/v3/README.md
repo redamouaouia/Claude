@@ -293,6 +293,20 @@ après le rendu des fonds Relief (étape 11) : `out/Plant visual management dash
 `update_filters.py` part du `.pbix` Relief du client ; le modèle reçoit la colonne et les mesures, la sortie est un
 modèle `.pbit` : `out/Plant visual management dashboard V20.pbit`.
 
+## V21 : rappel de la sélection dans More filters
+
+Sous chaque segment du panneau *More filters*, une ligne orange rappelle la sélection de ce filtre :
+« Selected: A, B, C +2 ». Elle donne les trois premières valeurs choisies (par ordre alphabétique, coupées à
+20 caractères), puis le nombre des autres. Elle reste vide quand le filtre n'a pas de sélection. Les valeurs sont celles
+choisies dans le segment (`FILTERS`), pas celles que laissent les autres filtres. Si aucune ne reste avec les autres
+filtres, la ligne l'indique. Les lignes s'ouvrent et se ferment avec le panneau (signets *More filters open / closed*).
+Les segments sont espacés pour leur faire de la place, et *Reset* / *Close* descendent sous la dernière ligne. Mesures
+`Selection Press`, `Selection KPC`, `Selection Inspection Reason`, `Selection Cpk Threshold`, `Selection Cpk Status`
+(`filters_model.py`, dossier *More filters*).
+
+`add_selection_reminders.py` part du `.pbix` V20 du client. Le modèle reçoit les mesures, donc la sortie est un modèle
+`.pbit` : `out/Plant visual management dashboard V21.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -396,6 +410,11 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
 15. Retours du 26-27/11 (V20), sur le `.pbix` Relief, après le rendu des fonds Relief (étape 11) :
     ```bash
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python update_filters.py "<Relief.pbix>" --range 2026-11-01 2026-12-01
+    ```
+
+16. Rappel de la sélection dans More filters (V21), sur le `.pbix` V20 :
+    ```bash
+    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_selection_reminders.py "<V20.pbix>" --range 2026-11-01 2026-12-01
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
