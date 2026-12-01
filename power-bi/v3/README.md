@@ -323,6 +323,38 @@ retirent les filtres du panneau de chaque page (`filters_model.py`).
 `add_filter_recap.py` part du `.pbix` V21 (ou du `.pbit` V21). La sortie est un modèle `.pbit` :
 `out/Plant visual management dashboard V22.pbit`.
 
+## V23 : pages « Trial synthesis » (spec TS P1 Home et TS P2 Summary)
+
+Deux pages ajoutées au même rapport, au design Relief : « Trial synthesis – Home » et « Trial synthesis – Summary ».
+La page d'accueil et les autres pages ne changent pas. Les deux pages ont leur propre section dans le rail (Home,
+Summary) et « ‹ Home » ramène à l'accueil. Elles ne sont pas encore sur l'accueil.
+
+- **Lignes d'essai** : un filtre de page garde les lignes dont le motif d'inspection est un essai (Trial, TRIAL
+  PRODUCTION, 1st Trial, Ensayo, Essai…) ou un développement (Development, Desarrollo…), sauf les contrôles
+  périodiques (Ensayo Periódico). Le filtre « Trial type » choisit l'un ou l'autre.
+- **Filtres de la spec**, synchronisés entre les deux pages seulement : Inspection plan, Test name
+  (`procedure_reference`), Characteristic, Run # (`run_number`, les valeurs vides ou fictives regroupées sous
+  « (none) »), KPC label, Trial type. Key field attend la donnée (DOKUPFLICHT).
+- **Cartes d'en-tête** : Run (le run choisi) ; Project et Version attendent la donnée.
+- **Home** : H01 taux de conformité général (donut OK / NOK des valeurs mesurées), H02 conformité par coquille,
+  H04 tests et H05 caractéristiques (OK % / NOK %, les pires en premier), H03 population par coquille (moyenne et
+  StDev pour une caractéristique à la fois, nombre de mesures ; les pièces distinctes attendent part_traceability).
+- **Summary** : la matrice de capabilité, Inspection plan > Test name > Characteristic, enregistrée dépliée, avec les
+  colonnes du texte de la spec (KPC, IT min / max, MinDist / MaxDist, Mean, StDev, X ± 3σ, Cp, Cpk, OK count, M,
+  Selected KPC, Target value, Distinct parts, Key field, Method). Les statistiques ne portent que sur les lignes
+  caractéristiques. Cpk est en bleu à 1,67 et plus, en orange de 1,33 à 1,66 et en rouge sous 1,33. MinDist et MaxDist
+  passent en rouge hors tolérance. « – » signale ce que la data product n'a pas encore. La matrice s'exporte depuis
+  l'en-tête du visuel.
+- **Calculs** (texte de la spec, `ts_model.py`) : σ = R̄ / 1,128, avec les étendues mobiles des valeurs d'essai de
+  chaque caractéristique dans l'ordre du temps (requête). Cp et Cpk sont calculés avec les formules de la spec ;
+  Cpk est unilatéral s'il n'y a qu'une limite.
+- **Couleurs** du rapport : OK en bleu, NOK en orange. La spec demande vert et rouge.
+
+Le modèle reçoit 7 colonnes, remplies sur les lignes d'essai seulement : Trial Type, Run Number, Coquille, TS Value,
+TS Range, TS USL, TS LSL (`v2/build_template.py`). Il reçoit aussi 36 mesures (dossier *Trial synthesis*).
+`add_trial_pages.py` part du `.pbix` V22. La sortie est un modèle `.pbit` :
+`out/Plant visual management dashboard V23.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -436,6 +468,17 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
 17. Récapitulatif des autres filtres dans More filters (V22), sur le `.pbix` ou le `.pbit` V21 :
     ```bash
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_filter_recap.py "<V21.pbix>" --range 2026-11-01 2026-12-01
+    ```
+
+18. Pages Trial synthesis (V23), sur le `.pbix` V22, après le rendu de leurs fonds :
+    ```bash
+    python -c "import design_r as R; [open(f'out/bg_r_{p}.html','w').write(R.render_html(p)) for p in R.TS_PAGES]"
+    ```
+    ```bash
+    node tools/render_backgrounds.js out/bg_r_ts_home.html out/bg_r_ts_home.png out/bg_r_ts_summary.html out/bg_r_ts_summary.png
+    ```
+    ```bash
+    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_trial_pages.py "<V22.pbix>" --range 2026-11-01 2026-12-01
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI

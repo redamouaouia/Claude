@@ -157,6 +157,31 @@ PAGES["home"] = {
     "slicers": [],
     "cards": {},
 }
+# Trial synthesis (functional specification, sheets TS P1 Home and TS P2 Summary): two pages of the same report with
+# their own section of the rail and their own filters (synced between the two pages only), on the trial rows.
+TS_NAV = [("Home", "ts_home"), ("Summary", "ts_summary")]
+TS_ICONS = {"ts_home": "pie", "ts_summary": "doc"}
+TS_SLICERS = [  # (field, name shown, relative width); Key Field: not in the data product yet (empty well)
+    ("Part", "Inspection plan", 1.45), ("Process Name", "Test name", 1.3), ("Characteristic", "Characteristic", 1.3),
+    ("Run Number", "Run #", 0.85), ("KPC", "KPC label", 0.8), ("Key Field", "Key field", 0.8),
+    ("Trial Type", "Trial type", 0.9),
+]
+PAGES["ts_home"] = {
+    "title": "Trial synthesis – Home",
+    "header": "Trial synthesis",
+    "question": "How does the trial conform: pass and fail, by test, characteristic and coquille?",
+    "nav": "ts_home",
+    "slicers": TS_SLICERS,
+    "cards": {},
+}
+PAGES["ts_summary"] = {
+    "title": "Trial synthesis – Summary",
+    "header": "Trial summary",
+    "question": "Statistics and capability of every characteristic controlled",
+    "nav": "ts_summary",
+    "slicers": TS_SLICERS,
+    "cards": {},
+}
 # Home page: no navigation rail (the rows open the pages), the hero panel goes to the left edge.
 HOME_PAD = 88  # left margin of the hero content
 HOME_HERO = (0, 0, 616, H)

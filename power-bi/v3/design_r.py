@@ -96,6 +96,64 @@ OV_TABLE = (X0 + _LEFT_W + GAP, _ROW2 + 150 + GAP, _RIGHT_W, CONTENT_Y1 - (_ROW2
 TOGGLE = (49.5, 24.7, 2, 106.7, 13.4)  # width, height, gap, from the right edge of the table, from its top
 
 
+# Trial synthesis pages (spec TS P1 Home, TS P2 Summary): own rail section, header cards, seven filter wells.
+TS_PAGES = ("ts_home", "ts_summary")
+TS_CAPTION_Y = 116  # "TRIAL SYNTHESIS" in the rail, above its two pages
+TS_NAV = {key: (26, 134 + i * 46, 128, 38) for i, (_, key) in enumerate(D.TS_NAV)}
+CHIP_TS_W, CHIP_TS_H = 176, 36
+TS_GAP = 10
+_COL_C = X0 + 300 + GAP + 330 + GAP  # page 1: tests, characteristics, then the right column
+TS_HOME_CARDS = {
+    "h04": (X0, CONTENT_Y0, 300, CONTENT_Y1 - CONTENT_Y0),  # Part tests - Pass & Fail
+    "h05": (X0 + 300 + GAP, CONTENT_Y0, 330, CONTENT_Y1 - CONTENT_Y0),  # Characteristics - Pass & Fail
+    "h01": (_COL_C, CONTENT_Y0, 170, 268),  # General conformity rate
+    "h02": (_COL_C + 170 + GAP, CONTENT_Y0, X1 - (_COL_C + 170 + GAP), 268),  # Conformity rate per coquille
+    "h03": (_COL_C, CONTENT_Y0 + 268 + GAP, X1 - _COL_C, CONTENT_Y1 - (CONTENT_Y0 + 268 + GAP)),  # per coquille
+}
+TS_H03_HEAD = 48  # title and subtitle of H03, drawn in the background
+TS_H03_ITEMS = [("mean", "Mean"), ("sigma", "StDev"), ("count", "Measurements"), ("parts", "Distinct parts")]
+TS_MATRIX = (X0, CONTENT_Y0, X1 - X0, CONTENT_Y1 - CONTENT_Y0)
+
+
+def ts_h03_cells():
+    """The four small charts of H03 (2 x 2): label drawn in the background, the chart under it."""
+    x, y, w, h = TS_HOME_CARDS["h03"]
+    cw, ch = (w - 24 - 12) / 2, (h - TS_H03_HEAD - 14 - 10) / 2
+    out = {}
+    for i, (key, _) in enumerate(TS_H03_ITEMS):
+        cx, cy = x + 12 + (i % 2) * (cw + 12), y + TS_H03_HEAD + (i // 2) * (ch + 10)
+        out[key] = (round(cx, 1), round(cy, 1), round(cw, 1), round(ch, 1))
+    return out
+
+
+def ts_slots():
+    """x / width of the seven filter wells of the trial synthesis pages (no More filters)."""
+    items = D.TS_SLICERS
+    free = X1 - X0 - TS_GAP * (len(items) - 1)
+    total = sum(w for _, _, w in items)
+    out, x = [], X0
+    for _, _, w in items:
+        width = round(free * w / total, 1)
+        out.append((round(x, 1), width))
+        x += width + TS_GAP
+    return out
+
+
+def ts_chips(page):
+    """Header cards (spec: Project Name, Version Number on Summary, Run Number), right-aligned on the title row."""
+    items = [("project", "Project"), ("version", "Version"), ("run", "Run")]
+    if page == "ts_home":
+        items = [i for i in items if i[0] != "version"]
+    x = X1 - len(items) * CHIP_TS_W - (len(items) - 1) * TS_GAP
+    return {key: (label, (x + i * (CHIP_TS_W + TS_GAP), 22, CHIP_TS_W, CHIP_TS_H)) for i, (key, label) in enumerate(items)}
+
+
+def ts_chip_value_rect(page, key):
+    """The card visual inside a header chip (value right of the name)."""
+    _, (x, y, w, h) = ts_chips(page)[key]
+    return (x + 62, y + 3, w - 70, h - 6)
+
+
 def kpi_value_rect(key):
     """The card visual of a key figure (value, and the line under it), under the icon and the name."""
     x, y, w, h = KPI[key]
@@ -113,6 +171,10 @@ def cards(page):
     """The white cards of a page, in Relief geometry."""
     if page == "overview":
         return [KPI[k] for k, _, _ in KPIS] + [OV_LINE, OV_GAUGE, OV_TABLE]
+    if page == "ts_home":
+        return list(TS_HOME_CARDS.values())
+    if page == "ts_summary":
+        return [TS_MATRIX]
     return [map_rect(*DA.map_rect(*r)) for r in D.PAGES[page]["cards"].values()]
 
 
@@ -225,6 +287,20 @@ body {{ position: relative; font-family: Inter, "Segoe UI", sans-serif; color: {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -3px 6px rgba(150,80,0,.22), 0 9px 16px -7px rgba(236,136,16,.85); }}
 .pebble.glass {{ background: linear-gradient(160deg, rgba(255,255,255,.28), rgba(255,255,255,.08));
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1px rgba(255,255,255,.18), 0 10px 18px -8px rgba(0,0,0,.45); }}
+.cap {{ position: absolute; font-size: 7.6px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
+        color: rgba(255,255,255,.55); }}
+.well.chip-ts {{ display: flex; align-items: center; }}
+.well.chip-ts b {{ position: static; margin-left: 13px; width: 49px; flex: none; }}
+.todo {{ font-size: 10px; font-style: italic; color: {MUTED2}; white-space: nowrap; }}
+.well > .todo {{ position: absolute; left: 13px; top: 21px; }}
+.well.chip-ts > .todo {{ position: static; }}
+.h03 {{ position: absolute; font: 600 12px Inter, "Segoe UI", sans-serif; color: {NAVY}; }}
+.h03 span {{ display: block; margin-top: 3px; font: 400 9px Inter, sans-serif; color: {MUTED2}; }}
+.cell {{ position: absolute; border-radius: 12px; corner-shape: squircle; background: #F5F7FB;
+         box-shadow: inset 0 1px 2px rgba(16,40,80,.08); }}
+.cell b {{ position: absolute; left: 10px; top: 6px; font-size: 7.6px; font-weight: 600; letter-spacing: .11em;
+           text-transform: uppercase; color: {MUTED2}; }}
+.cell .todo {{ position: absolute; left: 10px; right: 10px; top: 42%; white-space: normal; text-align: center; }}
 .cta {{ position: absolute; border-radius: 28px; corner-shape: squircle; overflow: hidden; color: #fff;
   background: linear-gradient(180deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 42%),
   linear-gradient(120deg, #0E3472 0%, #1A4C96 100%);
@@ -244,11 +320,15 @@ def rail_html(active):
     x, y, w, h = RAIL_BOX
     out = (f'<div class="rail" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px"></div>'
            f'{logo("logo_white.png", 34, 38, 108)}<div class="home" style="left:36px;top:84px">‹ Home</div>')
-    for label, key in D.NAV:
-        nx, ny, nw, nh = NAV[key]
+    if active in TS_PAGES:  # pages of the trial synthesis: their own section
+        out += f'<div class="cap" style="left:38px;top:{TS_CAPTION_Y}px">Trial synthesis</div>'
+        items = [(label, key, TS_NAV[key], D.TS_ICONS[key]) for label, key in D.TS_NAV]
+    else:
+        items = [(label, key, NAV[key], key) for label, key in D.NAV]
+    for label, key, (nx, ny, nw, nh), icon_name in items:
         on = key == active
         out += (f'<div class="nav{" on" if on else ""}" style="left:{nx}px;top:{ny}px;width:{nw}px;height:{nh}px">'
-                f'{D.icon(key, 16, NAVY if on else "rgba(255,255,255,.82)")}<span>{html.escape(label)}</span></div>')
+                f'{D.icon(icon_name, 16, NAVY if on else "rgba(255,255,255,.82)")}<span>{html.escape(label)}</span></div>')
     cx, cy, cw, ch = CLEAR
     rx, ry, rw, rh = REFRESH_BOX
     return out + (f'<div class="nav" style="left:{cx}px;top:{cy}px;width:{cw}px;height:{ch}px">'
@@ -279,6 +359,39 @@ def overview_artwork():
     return out
 
 
+def ts_header_html(page):
+    """Header cards: Project and Version are not in the data product yet; Run shows the run chosen (a card)."""
+    out = ""
+    for key, (label, (x, y, w, h)) in ts_chips(page).items():
+        todo = '' if key == "run" else '<span class="todo">awaiting data</span>'
+        out += (f'<div class="well chip-ts" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:13px">'
+                f'<b>{html.escape(label)}</b>{todo}</div>')
+    return out
+
+
+def ts_wells_html():
+    out = ""
+    for (x, w), (field, label, _) in zip(ts_slots(), D.TS_SLICERS):
+        todo = '<span class="todo">awaiting data</span>' if field == "Key Field" else ""
+        out += (f'<div class="well" style="left:{x}px;top:{FILTER_Y}px;width:{w}px;height:{FILTER_H}px">'
+                f'<b>{html.escape(label)}</b>{todo}</div>')
+    return out
+
+
+def ts_home_artwork():
+    """H03: title, subtitle and the four cells (the fourth awaits part_traceability)."""
+    x, y, w, h = TS_HOME_CARDS["h03"]
+    out = (f'<div class="h03" style="left:{x + 16}px;top:{y + 11}px">Part traceability per coquille'
+           f'<span>Mean and StDev for one characteristic at a time</span></div>')
+    cells = ts_h03_cells()
+    for key, label in TS_H03_ITEMS:
+        cx, cy, cw, ch = cells[key]
+        todo = '<span class="todo">awaiting part_traceability in the data product</span>' if key == "parts" else ""
+        out += (f'<div class="cell" style="left:{cx}px;top:{cy}px;width:{cw}px;height:{ch}px">'
+                f'<b>{html.escape(label)}</b>{todo}</div>')
+    return out
+
+
 def page_html(page):
     spec = D.PAGES[page]
     deco = (f'<svg class="abs" style="left:0;top:0" width="{W}" height="{H}">'
@@ -291,13 +404,17 @@ def page_html(page):
         header += (f'<div class="raised" style="left:{bx}px;top:{by}px;width:{bw}px;height:{bh}px">'
                    f'‹&nbsp; {html.escape(back)}</div>')
         title_x = bx + bw + 14
-    header += (f'<div class="t1" style="left:{title_x}px">{html.escape(spec["title"])}</div>'
+    header += (f'<div class="t1" style="left:{title_x}px">{html.escape(spec.get("header", spec["title"]))}</div>'
                f'<div class="q" style="left:{title_x + 2}px">{html.escape(spec["question"])}</div>')
+    if page in TS_PAGES:
+        header += ts_header_html(page)
     if page in D.PERIOD_PAGES:
         px, py, pw, ph = PERIOD
         header += f'<div class="well" style="left:{px}px;top:{py}px;width:{pw}px;height:{ph}px"></div>'
     boxes = ""
-    if spec["slicers"]:
+    if page in TS_PAGES:
+        boxes += ts_wells_html()
+    elif spec["slicers"]:
         slots = slicer_slots(page)
         for (x, w), (_, label, _) in zip(slots, spec["slicers"]):
             boxes += (f'<div class="well" style="left:{x}px;top:{FILTER_Y}px;width:{w}px;height:{FILTER_H}px">'
@@ -315,6 +432,8 @@ def page_html(page):
                      for x, y, w, h in cards(page))
     if page == "overview":
         plates += overview_artwork()
+    if page == "ts_home":
+        plates += ts_home_artwork()
     return (f'<!doctype html><html><head><meta charset="utf-8">{FONTS}<style>{CSS}</style></head><body>'
             f'<div class="bg"></div>{deco}{header}{boxes}{plates}{rail_html(spec.get("nav", page))}</body></html>')
 

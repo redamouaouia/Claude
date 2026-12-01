@@ -40,6 +40,20 @@ IN_CPK = ("characteristic_type = 'variable' AND characteristic_status IN ('OK', 
           "AND characteristic_value_num IS NOT NULL AND characteristic_value_num < 100000 "
           "AND (usl_inspection_plan IS NOT NULL OR lsl_inspection_plan IS NOT NULL)")
 CPK_KEY = "plant, part_name, process, characteristic"  # one Cpk per plant, part, test and characteristic
+# Trial synthesis pages: the trial rows are those whose inspection reason is a trial or a development (free text, in
+# several languages and spellings: Trial, TRIAL PRODUCTION RUN, 1st Trial, Ensayo, Essai, Development 1mm,
+# Desarrollo...), except the periodic tests (Ensayo Periódico). "trial" alone or after a non-letter: not Industrial.
+TRIAL = ("lower(reason_for_inspection) RLIKE '(^|[^a-z])trial|ensayo|essai|develop|desarrollo' "
+         "AND NOT lower(reason_for_inspection) RLIKE 'peri'")
+# Values of the trial statistics: the measured values of the variable characteristics of the trial rows (with or
+# without limits: Cp and Cpk need them, mean, sigma, min and max do not).
+IN_TS = (f"({TRIAL}) AND characteristic_type = 'variable' AND characteristic_value_num IS NOT NULL "
+         "AND characteristic_value_num < 100000")
+RUN_SQL = ("CASE WHEN run_number IS NULL OR upper(trim(run_number)) IN ('', '0', '00', 'N/A', 'NA', '-') "
+           "THEN '(none)' ELSE trim(run_number) END")  # free text in QDA: the empty and dummy values together
+COQUILLE_SQL = ("CASE WHEN cooling_coquille IS NULL OR trim(cooling_coquille) = '' THEN '(none)' "
+                "WHEN trim(cooling_coquille) RLIKE '^[0-9]{1,9}$' THEN CAST(CAST(trim(cooling_coquille) AS BIGINT) AS STRING) "
+                "ELSE trim(cooling_coquille) END")  # 01 and 1 are the same coquille
 CPK_ORDER = "date_time, key_order_inspection_plan_index_plant"  # time order of the values (moving ranges)
 WHERE_MARK = "  {where}"
 # Period "Day" (last 24 hours): measurement times are the local time of each plant, so the 24 hours are counted back
@@ -55,9 +69,10 @@ LATEST_SQL = [
 ]
 SQL_LINES = [
     *LATEST_SQL,
-    "  SELECT",  # the 22 columns read from the table (out of 65), and the values derived from them
+    "  SELECT",  # the 24 columns read from the table (out of 65), and the values derived from them
     "    plant, posting_date, process, characteristic, characteristic_status, process_status,",
     "    key_order_inspection_plan_index_plant, process_id, date_time, bmm_machine, kpc, key_kpc,",
+    "    run_number, cooling_coquille,",
     "    characteristic_result, characteristic_value_num, lsl_inspection_plan, usl_inspection_plan,",
     # The table stores the alert (reaction) limits in thousandths of the unit of the values (3 decimals): back to
     # the unit of the values, as the tolerance (client feedback: UCL at the wrong order of magnitude).
@@ -66,12 +81,16 @@ SQL_LINES = [
     f"    {PART_SQL} AS part_name,",
     "    NULLIF(trim(reason_for_inspection), '') AS reason,",
     "    CAST(date_trunc('MONTH', posting_date) AS DATE) AS month_start,",
-    f"    coalesce({IN_CPK}, false) AS in_cpk",
+    f"    coalesce({IN_CPK}, false) AS in_cpk,",
+    f"    coalesce({TRIAL}, false) AS is_trial,",
+    f"    coalesce({IN_TS}, false) AS in_ts",
     f"  FROM {SOURCE_TABLE}",
     WHERE_MARK,
     "), ranges AS (",
     "  SELECT *, CASE WHEN in_cpk THEN abs(characteristic_value_num - lag(characteristic_value_num)",
-    f"    OVER (PARTITION BY {CPK_KEY}, in_cpk ORDER BY {CPK_ORDER})) END AS moving_range",
+    f"    OVER (PARTITION BY {CPK_KEY}, in_cpk ORDER BY {CPK_ORDER})) END AS moving_range,",
+    "    CASE WHEN in_ts THEN abs(characteristic_value_num - lag(characteristic_value_num)",
+    f"    OVER (PARTITION BY {CPK_KEY}, in_ts ORDER BY {CPK_ORDER})) END AS ts_range",
     "  FROM src",
     "), sums AS (",
     "  SELECT *,",
@@ -79,11 +98,14 @@ SQL_LINES = [
     "    count(moving_range) OVER grp AS cpk_range_count, sum(moving_range) OVER grp AS cpk_range_sum,",
     "    last_value(usl_inspection_plan) OVER lim AS cpk_usl, last_value(lsl_inspection_plan) OVER lim AS cpk_lsl,",
     "    last_value(limit_max_alert) OVER lim AS cpk_ucl, last_value(limit_min_alert) OVER lim AS cpk_lcl,",
+    "    last_value(usl_inspection_plan) OVER ts_lim AS ts_usl, last_value(lsl_inspection_plan) OVER ts_lim AS ts_lsl,",
     f"    row_number() OVER (PARTITION BY {CPK_KEY}, reason, posting_date, in_cpk",
     "      ORDER BY date_time DESC, key_order_inspection_plan_index_plant DESC) AS cpk_row",
     "  FROM ranges",
     f"  WINDOW grp AS (PARTITION BY {CPK_KEY}, reason, posting_date, in_cpk),",
     f"    lim AS (PARTITION BY {CPK_KEY}, in_cpk ORDER BY {CPK_ORDER}",
+    "      ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING),",
+    f"    ts_lim AS (PARTITION BY {CPK_KEY}, in_ts ORDER BY {CPK_ORDER}",
     "      ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)",
     ")",
     "SELECT",
@@ -120,6 +142,15 @@ SQL_LINES = [
     # Each value that enters the Cpk, with its time (local time of the plant): the trend chart (page 5).
     "  CASE WHEN in_cpk THEN characteristic_value_num END AS `Measured Value`,",
     "  CASE WHEN in_cpk THEN date_time END AS `Measured At`,",
+    # Trial synthesis pages: filled on the trial rows only (empty elsewhere, so almost free in the model).
+    "  CASE WHEN is_trial THEN CASE WHEN lower(reason) RLIKE 'develop|desarrollo' THEN 'Development' ELSE 'Trial' END"
+    " END AS `Trial Type`,",
+    f"  CASE WHEN is_trial THEN {RUN_SQL} END AS `Run Number`,",
+    f"  CASE WHEN is_trial THEN {COQUILLE_SQL} END AS `Coquille`,",
+    "  CASE WHEN in_ts THEN characteristic_value_num END AS `TS Value`,",
+    "  CASE WHEN in_ts THEN ts_range END AS `TS Range`,",
+    "  CASE WHEN in_ts THEN ts_usl END AS `TS USL`,",
+    "  CASE WHEN in_ts THEN ts_lsl END AS `TS LSL`,",
     # Key of the period filter (table Period): the date as yyyymmdd x 10, + 1 for the last 24 hours of the plant.
     "  (year(posting_date) * 10000 + month(posting_date) * 100 + day(posting_date)) * 10",
     "    + CASE WHEN date_time > latest_time - INTERVAL 24 HOURS AND date_time <= latest_time THEN 1 ELSE 0 END"
@@ -170,10 +201,18 @@ COLUMNS = [  # (name, TMDL dataType, M type, hidden, format)
     ("Measured Value", "double", "type number", False, "0.####"),
     ("Measured At", "dateTime", "type datetime", False, "dd/MM/yy HH:mm"),
     ("Refreshed At", "dateTime", "type datetime", True, "General Date"),
+    ("Trial Type", "string", "type text", False, None),
+    ("Run Number", "string", "type text", False, None),
+    ("Coquille", "string", "type text", False, None),
+    ("TS Value", "double", "type number", False, "0.####"),
+    ("TS Range", "double", "type number", True, None),
+    ("TS USL", "double", "type number", True, "0.####"),
+    ("TS LSL", "double", "type number", True, "0.####"),
     ("Period Key", "int64", "Int64.Type", True, "0"),
 ]
 CPK_SUMS = "Filled on one row per characteristic, inspection reason and day (its last measurement), empty elsewhere."
 RL_DETAIL = "Only filled for values outside the reaction limits (RL Violation = 1)."
+TS_ONLY = "Empty outside the trial rows."
 COLUMN_INFO = {  # name: (display folder, description)
     "Process Name": (None, "Name of the process (test), from procedure_reference: the More filters list of the "
                            "process names, for users who do not know the test numbers."),
@@ -201,6 +240,17 @@ COLUMN_INFO = {  # name: (display folder, description)
     "Refreshed At": (None, "Time (UTC) of the refresh that loaded the row; the latest one is the last refresh."),
     "Period Key": (None, "Link to the period filter (table Period): date as yyyymmdd x 10, + 1 when the value is in "
                          "the last 24 hours of its plant (counted back from the latest measurement of the plant)."),
+    "Trial Type": ("Trial synthesis", "Trial or Development, from the inspection reason (Trial, TRIAL PRODUCTION, Ensayo, "
+                                      "Essai / Development, Desarrollo; not the periodic tests). " + TS_ONLY),
+    "Run Number": ("Trial synthesis", "Run number of QDA (run_number, free text); (none) when empty or a dummy value "
+                                      "(0, 00, N/A, NA, -). " + TS_ONLY),
+    "Coquille": ("Trial synthesis", "Cookie / coquille (cooling_coquille), 01 written 1; (none) when empty. " + TS_ONLY),
+    "TS Value": ("Trial synthesis", "Measured value of a variable characteristic of a trial row (below 100 000, with "
+                                    "or without limits). " + TS_ONLY),
+    "TS Range": ("Trial synthesis", "Moving range |x(i) - x(i-1)|: the previous trial value of the same plant, part, "
+                                    "test and characteristic, in time order (sigma = average / 1.128). " + TS_ONLY),
+    "TS USL": ("Trial synthesis", "Upper specification limit of the last trial value of the characteristic. " + TS_ONLY),
+    "TS LSL": ("Trial synthesis", "Lower specification limit of the last trial value of the characteristic. " + TS_ONLY),
 }
 
 
