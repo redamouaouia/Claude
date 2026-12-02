@@ -9,7 +9,8 @@ Decisions taken from the text of the specification:
 - mean and sigma of the population per coquille (H03) only for one characteristic at a time: a mean of several
   characteristics mixes their units (validation rule of the specification: no misleading figure);
 - the Summary matrix shows its statistics on the characteristic rows only (not on the inspection plan and test rows);
-- the fields that the data product does not have yet (target value, distinct parts, Key Field, Method) show "–".
+- target value, Key Field and Method come from the data product (nominal_value, kpc_code_raw, statistical_method);
+  the distinct parts wait for part_traceability and show "–" (Project and Version are out of scope).
 The conformity rates reuse the measures of the report: Char Pass / Char Fail (characteristic results) and
 Inspections Pass / Inspections Fail (test results, process_status).
 """
@@ -23,6 +24,14 @@ TO_COME = "–"  # data not in the data product yet
 
 def m(name, expr, fmt, folder, desc):
     return (name, expr, fmt, folder, desc, None)
+
+
+def listing(column):
+    """The values of a text column (usually one per characteristic), blank when there is none: an empty text would
+    show the matrix rows of combinations that do not exist."""
+    c = f"{Q}[{column}]"
+    return (f"VAR _t = CONCATENATEX(FILTER(VALUES({c}), NOT ISBLANK({c})), {c}, \", \", {c}, ASC)\n"
+            f"\tRETURN IF(_t <> \"\", _t)")
 
 
 def at_char(expr):
@@ -92,12 +101,14 @@ SUMMARY_MEASURES = [  # page 2: the columns of the matrix, in the order of the t
     m("Summary M", "[TS Values]", "#,0", SUMMARY, "M: number of measured values."),
     m("Summary KPC Code", at_char(f"SELECTEDVALUE({Q}[Key KPC Code])"), "0", SUMMARY,
       "Selected KPC: KPC code of the characteristic (key_kpc)."),
-    *[m(f"Summary {name}", at_char(f"IF(NOT ISBLANK([Measured Values]), \"{TO_COME}\")"), None, SUMMARY,
-        f"{what}: not in the data product yet (shows {TO_COME}).")
-      for name, what in [("Target Value", "Selected Target Value (nominal)"),
-                         ("Distinct Parts", "Nb of distinct parts measured (part_traceability)"),
-                         ("Key Field", "Key Field (DOKUPFLICHT, silver table)"),
-                         ("Method", "Method (METHODE, silver table)")]],
+    m("Summary Target Value", at_char(f"MAX({Q}[TS Nominal])"), "0.###", SUMMARY,
+      "Selected Target Value: nominal of the last trial value of the characteristic (nominal_value)."),
+    m("Summary Distinct Parts", at_char(f"IF(NOT ISBLANK([Measured Values]), \"{TO_COME}\")"), None, SUMMARY,
+      f"Nb of distinct parts measured: part_traceability is not in the data product yet (shows {TO_COME})."),
+    m("Summary Key Field", at_char(listing("Key Field")), None, SUMMARY,
+      "Key Field: critical characteristic symbol (kpc_code_raw, DOKUPFLICHT in QDA)."),
+    m("Summary Method", at_char(listing("Method")), None, SUMMARY,
+      "Statistical method of the characteristic (statistical_method, METHODE in QDA)."),
     color("Summary Cpk Color",
           f"VAR _c = [Summary Cpk]\nRETURN\n\tSWITCH(\n\t\tTRUE(),\n\t\tISBLANK(_c), \"{TEXT}\",\n"
           f"\t\t_c >= 1.67, \"{BLUE}\",\n\t\t_c >= 1.33, \"{AMBER}\",\n\t\t\"{RED}\"\n\t)",

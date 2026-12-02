@@ -1,4 +1,4 @@
-"""Plant visual management dashboard V23: the Trial synthesis pages (functional specification, sheets TS P1 Home and
+"""Plant visual management dashboard V24: the Trial synthesis pages (functional specification, sheets TS P1 Home and
 TS P2 Summary) in the same report, with the Relief design. The home page and the other pages are not changed.
 
 Usage:  python add_trial_pages.py <V22 .pbix saved by Power BI Desktop> [settings.json] [--range START END]
@@ -7,15 +7,16 @@ Usage:  python add_trial_pages.py <V22 .pbix saved by Power BI Desktop> [setting
   Trial Type: Trial or Development, from the inspection reason). Their rail has its own section (Home, Summary) and
   "‹ Home" back to the home page; they are not on the home page yet.
 - Filters of the specification, synced between the two pages only: Inspection plan, Test name, Characteristic,
-  Run #, KPC label, and Trial type; Key field waits for the data (empty well). Header cards: Project and Version
-  wait for the data, Run shows the run chosen.
+  Run #, KPC label, Key field (kpc_code_raw), and Trial type. Header card: Run, the run chosen (Project and Version
+  are out of scope, V24).
 - Home: H01 general conformity rate (donut, OK / NOK of the measured values), H02 conformity rate per coquille,
   H04 part tests and H05 characteristics (OK % / NOK %, worst first), H03 population per coquille (mean, StDev,
   measurements; distinct parts wait for part_traceability).
 - Summary: the capability / statistical matrix, Inspection plan > Test name > Characteristic, columns of the text of
-  the specification (decisions in ts_model.py), exportable.
+  the specification (decisions in ts_model.py; target value, Key Field and Method from the data product, V24),
+  exportable.
 The model gets the trial columns (build_template.py) and the measures of ts_model.py: the output is a template,
-out/Plant visual management dashboard V23.pbit (data reloaded on opening). Page backgrounds: out/bg_r_ts_home.png and
+out/Plant visual management dashboard V24.pbit (data reloaded on opening). Page backgrounds: out/bg_r_ts_home.png and
 out/bg_r_ts_summary.png (render them first: README).
 """
 import argparse
@@ -40,7 +41,7 @@ from update_filters import is_slicer, visuals  # noqa: E402
 
 bt = pm.bt
 T = bt.T
-OUT_NAME = "Plant visual management dashboard V23"
+OUT_NAME = "Plant visual management dashboard V24"
 TS_KEYS = ("ts_home", "ts_summary")
 SYNC = "Trial "  # sync groups of the trial filters: shared by the two trial pages only
 TRIAL_TYPES = ("Trial", "Development")
@@ -105,11 +106,9 @@ def chart(like, vt, rect, query, objects, vco):
 
 # --------------------------------------------------------------------------- visuals of the trial pages
 def slicers(slicer_like):
-    """The six filters of the specification that have data (Key field waits), in the wells of design_r."""
+    """The seven filters of the trial pages, in the wells of design_r."""
     out = []
     for (fname, label, _), (x, w) in zip(D.TS_SLICERS, DR.ts_slots()):
-        if fname == "Key Field":
-            continue
         s = A.clone(slicer_like, *DR.slicer_rect(x, w), hidden=False)
         s["visual"]["query"] = {"queryState": {"Values": {"projections": [col(fname, label, active=True)]}},
                                 "sortDefinition": {"sort": [{"field": field("Column", fname),
@@ -238,7 +237,8 @@ def matrix(table_like):
     v["visual"]["visualContainerObjects"] = titled(
         table_like["visual"]["visualContainerObjects"], "Capability / statistical matrix",
         "One row per characteristic, trial values · Cpk: blue ≥ 1.67, amber 1.33–1.66, red < 1.33 · "
-        "MinDist / MaxDist in red outside the tolerance · – : not in the data product yet")
+        "MinDist / MaxDist in red outside the tolerance · Distinct parts: part_traceability not in the data product "
+        "yet")
     return v
 
 

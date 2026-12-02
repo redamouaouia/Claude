@@ -69,10 +69,15 @@ LATEST_SQL = [
 ]
 SQL_LINES = [
     *LATEST_SQL,
-    "  SELECT",  # the 24 columns read from the table (out of 65), and the values derived from them
+    "  SELECT",  # the 27 columns read from the table, and the values derived from them
     "    plant, posting_date, process, characteristic, characteristic_status, process_status,",
     "    key_order_inspection_plan_index_plant, process_id, date_time, bmm_machine, kpc, key_kpc,",
     "    run_number, cooling_coquille,",
+    # Trial synthesis: nominal (target value), Key Field symbol (DOKUPFLICHT) and statistical method (METHODE) of the
+    # characteristic, added to the data product for the trial pages
+    "    try_cast(nominal_value AS DOUBLE) AS nominal_num,",
+    "    NULLIF(trim(CAST(kpc_code_raw AS STRING)), '') AS key_field,",
+    "    NULLIF(trim(CAST(statistical_method AS STRING)), '') AS stat_method,",
     "    characteristic_result, characteristic_value_num, lsl_inspection_plan, usl_inspection_plan,",
     # The table stores the alert (reaction) limits in thousandths of the unit of the values (3 decimals): back to
     # the unit of the values, as the tolerance (client feedback: UCL at the wrong order of magnitude).
@@ -99,6 +104,7 @@ SQL_LINES = [
     "    last_value(usl_inspection_plan) OVER lim AS cpk_usl, last_value(lsl_inspection_plan) OVER lim AS cpk_lsl,",
     "    last_value(limit_max_alert) OVER lim AS cpk_ucl, last_value(limit_min_alert) OVER lim AS cpk_lcl,",
     "    last_value(usl_inspection_plan) OVER ts_lim AS ts_usl, last_value(lsl_inspection_plan) OVER ts_lim AS ts_lsl,",
+    "    last_value(nominal_num) OVER ts_lim AS ts_nominal,",
     f"    row_number() OVER (PARTITION BY {CPK_KEY}, reason, posting_date, in_cpk",
     "      ORDER BY date_time DESC, key_order_inspection_plan_index_plant DESC) AS cpk_row",
     "  FROM ranges",
@@ -151,6 +157,9 @@ SQL_LINES = [
     "  CASE WHEN in_ts THEN ts_range END AS `TS Range`,",
     "  CASE WHEN in_ts THEN ts_usl END AS `TS USL`,",
     "  CASE WHEN in_ts THEN ts_lsl END AS `TS LSL`,",
+    "  CASE WHEN in_ts THEN ts_nominal END AS `TS Nominal`,",
+    "  CASE WHEN is_trial THEN key_field END AS `Key Field`,",
+    "  CASE WHEN is_trial THEN stat_method END AS `Method`,",
     # Key of the period filter (table Period): the date as yyyymmdd x 10, + 1 for the last 24 hours of the plant.
     "  (year(posting_date) * 10000 + month(posting_date) * 100 + day(posting_date)) * 10",
     "    + CASE WHEN date_time > latest_time - INTERVAL 24 HOURS AND date_time <= latest_time THEN 1 ELSE 0 END"
@@ -208,6 +217,9 @@ COLUMNS = [  # (name, TMDL dataType, M type, hidden, format)
     ("TS Range", "double", "type number", True, None),
     ("TS USL", "double", "type number", True, "0.####"),
     ("TS LSL", "double", "type number", True, "0.####"),
+    ("TS Nominal", "double", "type number", True, "0.####"),
+    ("Key Field", "string", "type text", False, None),
+    ("Method", "string", "type text", False, None),
     ("Period Key", "int64", "Int64.Type", True, "0"),
 ]
 CPK_SUMS = "Filled on one row per characteristic, inspection reason and day (its last measurement), empty elsewhere."
@@ -251,6 +263,12 @@ COLUMN_INFO = {  # name: (display folder, description)
                                     "test and characteristic, in time order (sigma = average / 1.128). " + TS_ONLY),
     "TS USL": ("Trial synthesis", "Upper specification limit of the last trial value of the characteristic. " + TS_ONLY),
     "TS LSL": ("Trial synthesis", "Lower specification limit of the last trial value of the characteristic. " + TS_ONLY),
+    "TS Nominal": ("Trial synthesis", "Nominal (target value, nominal_value) of the last trial value of the "
+                                      "characteristic. " + TS_ONLY),
+    "Key Field": ("Trial synthesis", "Key Field: critical characteristic symbol (kpc_code_raw, DOKUPFLICHT in QDA). "
+                                     + TS_ONLY),
+    "Method": ("Trial synthesis", "Statistical method of the characteristic (statistical_method, METHODE in QDA). "
+                                  + TS_ONLY),
 }
 
 

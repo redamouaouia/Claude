@@ -140,10 +140,8 @@ def ts_slots():
 
 
 def ts_chips(page):
-    """Header cards (spec: Project Name, Version Number on Summary, Run Number), right-aligned on the title row."""
-    items = [("project", "Project"), ("version", "Version"), ("run", "Run")]
-    if page == "ts_home":
-        items = [i for i in items if i[0] != "version"]
+    """Header card of the specification kept: Run Number (Project and Version are out of scope), right-aligned."""
+    items = [("run", "Run")]
     x = X1 - len(items) * CHIP_TS_W - (len(items) - 1) * TS_GAP
     return {key: (label, (x + i * (CHIP_TS_W + TS_GAP), 22, CHIP_TS_W, CHIP_TS_H)) for i, (key, label) in enumerate(items)}
 
@@ -360,21 +358,19 @@ def overview_artwork():
 
 
 def ts_header_html(page):
-    """Header cards: Project and Version are not in the data product yet; Run shows the run chosen (a card)."""
+    """Header card: Run shows the run chosen (a card visual on it)."""
     out = ""
     for key, (label, (x, y, w, h)) in ts_chips(page).items():
-        todo = '' if key == "run" else '<span class="todo">awaiting data</span>'
         out += (f'<div class="well chip-ts" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:13px">'
-                f'<b>{html.escape(label)}</b>{todo}</div>')
+                f'<b>{html.escape(label)}</b></div>')
     return out
 
 
 def ts_wells_html():
     out = ""
-    for (x, w), (field, label, _) in zip(ts_slots(), D.TS_SLICERS):
-        todo = '<span class="todo">awaiting data</span>' if field == "Key Field" else ""
+    for (x, w), (_, label, _) in zip(ts_slots(), D.TS_SLICERS):
         out += (f'<div class="well" style="left:{x}px;top:{FILTER_Y}px;width:{w}px;height:{FILTER_H}px">'
-                f'<b>{html.escape(label)}</b>{todo}</div>')
+                f'<b>{html.escape(label)}</b></div>')
     return out
 
 

@@ -355,6 +355,20 @@ TS Range, TS USL, TS LSL (`v2/build_template.py`). Il reçoit aussi 36 mesures (
 `add_trial_pages.py` part du `.pbix` V22. La sortie est un modèle `.pbit` :
 `out/Plant visual management dashboard V23.pbit`.
 
+## V24 : nominal, Key Field et Method depuis la data product
+
+- **Hors périmètre** : Project Code et Version Number. Les cartes Project et Version sont retirées des deux pages,
+  il ne reste que la carte Run.
+- **Nouveaux champs de la data product** :
+  - `nominal_value` donne la colonne Target value de la matrice. C'est le nominal de la dernière valeur d'essai de
+    la caractéristique (colonne TS Nominal).
+  - `kpc_code_raw` (DOKUPFLICHT dans QDA) donne le filtre Key field des deux pages et la colonne Key field.
+  - `statistical_method` (METHODE dans QDA) donne la colonne Method.
+- **Encore en attente** : part_traceability, pour les pièces distinctes de H03 et la colonne Distinct parts.
+
+`add_trial_pages.py` produit maintenant `out/Plant visual management dashboard V24.pbit`, toujours à partir du `.pbix`
+V22.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -470,7 +484,8 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_filter_recap.py "<V21.pbix>" --range 2026-11-01 2026-12-01
     ```
 
-18. Pages Trial synthesis (V23), sur le `.pbix` V22, après le rendu de leurs fonds :
+18. Pages Trial synthesis (V23, puis V24 avec les champs de la data product), sur le `.pbix` V22, après le rendu de
+    leurs fonds :
     ```bash
     python -c "import design_r as R; [open(f'out/bg_r_{p}.html','w').write(R.render_html(p)) for p in R.TS_PAGES]"
     ```
