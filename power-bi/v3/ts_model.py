@@ -9,9 +9,9 @@ Decisions taken from the text of the specification:
 - mean and sigma of the population per coquille (H03) only for one characteristic at a time: a mean of several
   characteristics mixes their units (validation rule of the specification: no misleading figure);
 - the Summary matrix shows its statistics on the characteristic rows only (not on the inspection plan and test rows);
-- target value, Key Field and Method come from the data product once it has them (build_template.TS_FIELDS; none
-  of them is in the table yet on 02/12/2026), "–" until then; the distinct parts wait for part_traceability and
-  show "–" (Project and Version are out of scope).
+- target value, Key Field and Method come from the data product (nominal_value, kpc_code_raw, statistical_method):
+  in the QUAL catalog (domain_qual_qua), empty in PRD that does not have them yet (build_template.ENVIRONMENTS); the
+  distinct parts wait for part_traceability and show "–" (Project and Version are out of scope).
 The conformity rates reuse the measures of the report: Char Pass / Char Fail (characteristic results) and
 Inspections Pass / Inspections Fail (test results, process_status).
 """

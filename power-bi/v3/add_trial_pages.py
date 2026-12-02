@@ -1,4 +1,4 @@
-"""Plant visual management dashboard V25: the Trial synthesis pages (functional specification, sheets TS P1 Home and
+"""Plant visual management dashboard V26: the Trial synthesis pages (functional specification, sheets TS P1 Home and
 TS P2 Summary) in the same report, with the Relief design. The home page and the other pages are not changed.
 
 Usage:  python add_trial_pages.py <V22 .pbix saved by Power BI Desktop> [settings.json] [--range START END]
@@ -8,15 +8,15 @@ Usage:  python add_trial_pages.py <V22 .pbix saved by Power BI Desktop> [setting
   "‹ Home" back to the home page; they are not on the home page yet.
 - Filters of the specification, synced between the two pages only: Inspection plan, Test name, Characteristic,
   Run #, KPC label, Key field, and Trial type. Header card: Run, the run chosen (Project and Version are out of
-  scope, V24). Key field, target value and Method: from the data product once it has them (build_template.TS_FIELDS;
-  none of them is in the table yet, V25), "awaiting data" / "–" until then.
+  scope, V24). Key field, target value and Method: from the data product (V26: Environment parameter, QUAL by
+  default, the catalog that has them; empty in PRD).
 - Home: H01 general conformity rate (donut, OK / NOK of the measured values), H02 conformity rate per coquille,
   H04 part tests and H05 characteristics (OK % / NOK %, worst first), H03 population per coquille (mean, StDev,
   measurements; distinct parts wait for part_traceability).
 - Summary: the capability / statistical matrix, Inspection plan > Test name > Characteristic, columns of the text of
   the specification (decisions in ts_model.py), exportable.
 The model gets the trial columns (build_template.py) and the measures of ts_model.py: the output is a template,
-out/Plant visual management dashboard V25.pbit (data reloaded on opening). Page backgrounds: out/bg_r_ts_home.png and
+out/Plant visual management dashboard V26.pbit (data reloaded on opening). Page backgrounds: out/bg_r_ts_home.png and
 out/bg_r_ts_summary.png (render them first: README).
 """
 import argparse
@@ -42,7 +42,7 @@ from update_filters import is_slicer, visuals  # noqa: E402
 
 bt = pm.bt
 T = bt.T
-OUT_NAME = "Plant visual management dashboard V25"
+OUT_NAME = "Plant visual management dashboard V26"
 TS_KEYS = ("ts_home", "ts_summary")
 SYNC = "Trial "  # sync groups of the trial filters: shared by the two trial pages only
 TRIAL_TYPES = ("Trial", "Development")

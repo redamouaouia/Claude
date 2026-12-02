@@ -8,6 +8,7 @@ Usage:  python build_template.py <original .pbix> [settings.json]
 Outputs go to ./out (git-ignored): model/ (TMDL), DataModelSchema.json, Quality_Dashboard_V2.pbit.
 """
 import json
+import re
 import pathlib
 import shutil
 import subprocess
@@ -26,7 +27,26 @@ from build_report import (  # noqa: E402
 )
 
 T = "Quality Tracker"
-SOURCE_TABLE = "domain_qual_prd.gold.dp_cpower_qda_quality_tracker"
+TABLE = "gold.dp_cpower_qda_quality_tracker"
+# Environments of the data product: the Environment parameter of the report (QUAL by default) picks the catalog, and the
+# trial fields that this catalog has (checked on 02/12/2026 in system.information_schema.columns from the qua workspace,
+# which sees both catalogs). A field that a catalog does not have is read there as NULL.
+ENVIRONMENTS = {
+    "QUAL": dict(catalog="domain_qual_qua", fields={"nominal": "nominal_value", "key_field": "kpc_code_raw",
+                                                     "method": "statistical_method"}),
+    "PRD": dict(catalog="domain_qual_prd", fields={"nominal": None, "key_field": None, "method": None}),
+}
+DEFAULT_ENV = "QUAL"
+SOURCE_MARK = "@SOURCE@"  # in SQL_LINES: the table of the environment
+FIELD_MARKS = {"nominal": "@NOMINAL@", "key_field": "@KEYFIELD@", "method": "@METHOD@"}
+FIELD_KINDS = {"nominal": "DOUBLE", "key_field": "STRING", "method": "STRING"}
+
+
+def source_table(env=DEFAULT_ENV):
+    return f"{ENVIRONMENTS[env]['catalog']}.{TABLE}"
+
+
+SOURCE_TABLE = source_table()
 
 # --------------------------------------------------------------------------- source query (Databricks SQL)
 # One row per measured value. Pass / Fail labels, the inspection key and the reaction-limit flag are computed
@@ -49,18 +69,15 @@ TRIAL = ("lower(reason_for_inspection) RLIKE '(^|[^a-z])trial|ensayo|essai|devel
 # without limits: Cp and Cpk need them, mean, sigma, min and max do not).
 IN_TS = (f"({TRIAL}) AND characteristic_type = 'variable' AND characteristic_value_num IS NOT NULL "
          "AND characteristic_value_num < 100000")
-# Fields of the data product for the trial pages: the column name, or None while the data product does not have it
-# (checked on 02/12/2026: none of the three is in the table yet). A missing field is read as NULL, so the model keeps
-# its columns, and the trial pages show "awaiting data" in its place. When the data team adds one, set its name here.
-TS_FIELDS = {
-    "nominal": None,  # nominal / target value of the characteristic (announced as nominal_value)
-    "key_field": None,  # Key Field: critical characteristic symbol, DOKUPFLICHT in QDA (kpc_code_raw in the spec)
-    "method": None,  # statistical method, METHODE in QDA (statistical_method in the spec)
-}
+# Fields of the data product for the trial pages (nominal / target value, Key Field = DOKUPFLICHT, statistical method =
+# METHODE): in the model and on the pages when one of the environments has them; "awaiting data" otherwise.
+TS_FIELDS = {key: next((e["fields"][key] for e in ENVIRONMENTS.values() if e["fields"][key]), None)
+             for key in FIELD_MARKS}
 
 
-def ts_field_sql(key, kind):
-    name = TS_FIELDS[key]
+def ts_field_sql(env, key):
+    """SQL of a trial field in an environment: the column, or NULL when the catalog does not have it."""
+    name, kind = ENVIRONMENTS[env]["fields"][key], FIELD_KINDS[key]
     if name is None:
         return f"CAST(NULL AS {kind})"
     if kind == "DOUBLE":
@@ -81,22 +98,22 @@ LATEST_SQL = [
     "WITH latest AS (",
     "  SELECT plant AS latest_plant,",
     "    max(date_time) FILTER (WHERE date_time <= current_timestamp() + INTERVAL 14 HOURS) AS latest_time",
-    f"  FROM {SOURCE_TABLE}",
+    f"  FROM {SOURCE_MARK}",
     "  WHERE posting_date >= date_sub(current_date(), 2)",
     "  GROUP BY plant",
     "), src AS (",
 ]
 SQL_LINES = [
     *LATEST_SQL,
-    "  SELECT",  # the 24 columns read from the table (27 with TS_FIELDS), and the values derived from them
+    "  SELECT",  # the 24 columns read from the table (27 in QUAL), and the values derived from them
     "    plant, posting_date, process, characteristic, characteristic_status, process_status,",
     "    key_order_inspection_plan_index_plant, process_id, date_time, bmm_machine, kpc, key_kpc,",
     "    run_number, cooling_coquille,",
     # Trial synthesis: nominal (target value), Key Field symbol (DOKUPFLICHT) and statistical method (METHODE) of the
-    # characteristic, NULL while the data product does not have them (TS_FIELDS)
-    f"    {ts_field_sql('nominal', 'DOUBLE')} AS nominal_num,",
-    f"    {ts_field_sql('key_field', 'STRING')} AS key_field,",
-    f"    {ts_field_sql('method', 'STRING')} AS stat_method,",
+    # characteristic, NULL in an environment that does not have them (ENVIRONMENTS)
+    f"    {FIELD_MARKS['nominal']} AS nominal_num,",
+    f"    {FIELD_MARKS['key_field']} AS key_field,",
+    f"    {FIELD_MARKS['method']} AS stat_method,",
     "    characteristic_result, characteristic_value_num, lsl_inspection_plan, usl_inspection_plan,",
     # The table stores the alert (reaction) limits in thousandths of the unit of the values (3 decimals): back to
     # the unit of the values, as the tolerance (client feedback: UCL at the wrong order of magnitude).
@@ -108,7 +125,7 @@ SQL_LINES = [
     f"    coalesce({IN_CPK}, false) AS in_cpk,",
     f"    coalesce({TRIAL}, false) AS is_trial,",
     f"    coalesce({IN_TS}, false) AS in_ts",
-    f"  FROM {SOURCE_TABLE}",
+    f"  FROM {SOURCE_MARK}",
     WHERE_MARK,
     "), ranges AS (",
     "  SELECT *, CASE WHEN in_cpk THEN abs(characteristic_value_num - lag(characteristic_value_num)",
@@ -189,10 +206,18 @@ SQL_WHERE = "WHERE posting_date >= DATE'{start}' AND posting_date < DATE'{end}'"
 SQL_ORDER = "ORDER BY `Plant`, `Date`, `Inspection ID`"
 
 
-def sql(start, end):
-    """The query as Databricks runs it for one period (tests and checks)."""
+def resolve(line, env):
+    """A line of SQL_LINES with the table and the trial fields of an environment."""
+    line = line.replace(SOURCE_MARK, source_table(env))
+    for key, mark in FIELD_MARKS.items():
+        line = line.replace(mark, ts_field_sql(env, key))
+    return line
+
+
+def sql(start, end, env=DEFAULT_ENV):
+    """The query as Databricks runs it for one period and one environment (tests and checks)."""
     where = "  " + SQL_WHERE.format(start=start, end=end)
-    return "\n".join(where if x == WHERE_MARK else x for x in SQL_LINES) + "\n" + SQL_ORDER
+    return "\n".join(where if x == WHERE_MARK else resolve(x, env) for x in SQL_LINES) + "\n" + SQL_ORDER
 
 
 COLUMNS = [  # (name, TMDL dataType, M type, hidden, format)
@@ -295,9 +320,27 @@ def m_text(t):
     return '"' + t.replace('"', '""') + '"'
 
 
+M_MARKS = {SOURCE_MARK: "SourceTable", **{mark: f"Env[{key}]" for key, mark in FIELD_MARKS.items()}}
+
+
+def m_line(x):
+    """A line of the query in M: the marks of the environment become M values."""
+    parts = re.split("(" + "|".join(map(re.escape, M_MARKS)) + ")", x)
+    return "        " + " & ".join(M_MARKS.get(part) or m_text(part) for part in parts if part) + ","
+
+
+def m_environments():
+    """M record of the environments: catalog and SQL of each trial field."""
+    items = []
+    for env in ENVIRONMENTS:
+        fields = ", ".join(f"{key} = {m_text(ts_field_sql(env, key))}" for key in FIELD_MARKS)
+        items.append(f"{env} = [Catalog = {m_text(ENVIRONMENTS[env]['catalog'])}, {fields}]")
+    return "[" + ", ".join(items) + "]"
+
+
 def m_source():
     where = ('        "  WHERE posting_date >= DATE\'" & StartDate & "\' AND posting_date < DATE\'" & EndDate & "\'",')
-    lines = [where if x == WHERE_MARK else f"        {m_text(x)}," for x in SQL_LINES]
+    lines = [where if x == WHERE_MARK else m_line(x) for x in SQL_LINES]
     lines += [f"        {m_text(SQL_ORDER)}"]
     types = ",\n        ".join("{" + m_text(c[0]) + ", " + c[2] + "}" for c in COLUMNS)
     return "\n".join([
@@ -305,6 +348,9 @@ def m_source():
         "    // Power BI Desktop loads RangeStart..RangeEnd only; the service loads 12 months (incremental refresh).",
         '    StartDate = Date.ToText(Date.From(RangeStart), [Format = "yyyy-MM-dd"]),',
         '    EndDate = Date.ToText(Date.From(RangeEnd), [Format = "yyyy-MM-dd"]),',
+        "    // Environment parameter: catalog of the data product (QUAL or PRD) and the trial fields it has",
+        f"    Env = Record.Field({m_environments()}, Environment),",
+        f'    SourceTable = Env[Catalog] & ".{TABLE}",',
         "    Sql = Text.Combine({",
         *lines,
         '    }, "#(lf)"),',
@@ -449,7 +495,7 @@ def write_model(out, settings, source_m=None, columns=None, extra_measures=(), e
     (model_dir / "model.tmdl").write_text(
         "model Model\n\tculture: en-US\n\n"
         "\tannotation __PBI_TimeIntelligenceEnabled = 0\n\n"
-        '\tannotation PBI_QueryOrder = ["DatabricksHost","DatabricksHttpPath","RangeStart","RangeEnd",'
+        '\tannotation PBI_QueryOrder = ["Environment","DatabricksHost","DatabricksHttpPath","RangeStart","RangeEnd",'
         + ",".join(f'"{n}"' for n in names) + "]\n\n"
         + "".join(f"ref table {tmdl_name(n)}\n" for n in names) + "\n")
     for t in extra_tables:
@@ -457,15 +503,19 @@ def write_model(out, settings, source_m=None, columns=None, extra_measures=(), e
 
     rs = settings["range_start"].split("-")
     re_ = settings["range_end"].split("-")
+    envs = "{" + ", ".join(m_text(e) for e in ENVIRONMENTS) + "}"
     params = [
+        ("Environment", m_text(settings.get("environment", DEFAULT_ENV)), "Text",
+         f"List={envs}, DefaultValue={m_text(DEFAULT_ENV)}, "),
         ("DatabricksHost", m_text(settings["host"]), "Text"),
         ("DatabricksHttpPath", m_text(settings["http_path"]), "Text"),
         ("RangeStart", f"#datetime({int(rs[0])}, {int(rs[1])}, {int(rs[2])}, 0, 0, 0)", "DateTime"),
         ("RangeEnd", f"#datetime({int(re_[0])}, {int(re_[1])}, {int(re_[2])}, 0, 0, 0)", "DateTime"),
     ]
     exp = []
-    for name, value, typ in params:
-        exp += [f'expression {name} = {value} meta [IsParameterQuery=true, Type="{typ}", IsParameterQueryRequired=true]',
+    for name, value, typ, *extra in params:
+        meta = f'IsParameterQuery=true, {extra[0] if extra else ""}Type="{typ}", IsParameterQueryRequired=true'
+        exp += [f"expression {name} = {value} meta [{meta}]",
                 f"\tlineageTag: {uuid.uuid4()}", "", f"\tannotation PBI_ResultType = {typ}", ""]
     (model_dir / "expressions.tmdl").write_text("\n".join(exp) + "\n")
 

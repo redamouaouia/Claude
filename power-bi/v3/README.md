@@ -383,6 +383,26 @@ product ne les a pas :
 Le jour où un champ arrive, il suffit de mettre le nom de sa colonne dans `TS_FIELDS`, puis de relancer
 `add_trial_pages.py`. La sortie est `out/Plant visual management dashboard V25.pbit`.
 
+## V26 : paramètre Environment (QUAL / PRD)
+
+Un paramètre **Environment** (liste QUAL / PRD, QUAL par défaut) choisit le catalogue de la data product :
+- `domain_qual_qua` (qualification) a les champs des pages Trial synthesis : `nominal_value`, `kpc_code_raw` et
+  `statistical_method` ;
+- `domain_qual_prd` (production) ne les a pas encore. La requête les y lit vides (NULL), donc le rapport s'actualise
+  dans les deux environnements.
+
+Le paramètre ne change que le texte SQL (catalogue et champs). La source de données reste DatabricksHost /
+DatabricksHttpPath, ce qui ne gêne pas l'actualisation planifiée dans le service.
+
+L'espace Databricks qua voit les deux catalogues (vérifié le 02/12/2026 dans `system.information_schema.columns`).
+Avec l'hôte et le chemin HTTP de son entrepôt SQL, le paramètre Environment suffit pour passer d'un catalogue à
+l'autre. Le réglage se trouve dans `ENVIRONMENTS` de `v2/build_template.py` (catalogue et champs de chaque
+environnement). Pour changer d'environnement :
+- dans Desktop : Transformer les données → Modifier les paramètres ;
+- dans le service : paramètres du modèle sémantique.
+
+`add_trial_pages.py` produit `out/Plant visual management dashboard V26.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -498,8 +518,8 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_filter_recap.py "<V21.pbix>" --range 2026-11-01 2026-12-01
     ```
 
-18. Pages Trial synthesis (V23 à V25 ; champs de la data product : `TS_FIELDS` dans `v2/build_template.py`), sur le
-    `.pbix` V22, après le rendu de leurs fonds :
+18. Pages Trial synthesis (V23 à V26 ; environnements et champs de la data product : `ENVIRONMENTS` dans
+    `v2/build_template.py`), sur le `.pbix` V22, après le rendu de leurs fonds :
     ```bash
     python -c "import design_r as R; [open(f'out/bg_r_{p}.html','w').write(R.render_html(p)) for p in R.TS_PAGES]"
     ```
