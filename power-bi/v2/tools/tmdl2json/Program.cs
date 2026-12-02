@@ -26,8 +26,8 @@ var json = JsonSerializer.SerializeDatabase(db, new SerializeOptions
 });
 File.WriteAllText(args[1], json, new UnicodeEncoding(false, false));
 
-// summary + a round trip through the JSON deserializer as a second check
-var back = JsonSerializer.DeserializeDatabase(json);
+// summary + a round trip through the JSON deserializer as a second check (Power BI mode: field parameters)
+var back = JsonSerializer.DeserializeDatabase(json, new DeserializeOptions(), Microsoft.AnalysisServices.CompatibilityMode.PowerBI);
 Console.WriteLine($"OK  compatibilityLevel={back.CompatibilityLevel}  expressions={back.Model.Expressions.Count}");
 foreach (var t in back.Model.Tables)
     Console.WriteLine($"    table '{t.Name}': {t.Columns.Count(c => c.Type == ColumnType.Data)} columns, {t.Measures.Count} measures, partition={t.Partitions[0].SourceType}");

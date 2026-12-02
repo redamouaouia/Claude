@@ -1,4 +1,4 @@
-"""Plant visual management dashboard V26: the Trial synthesis pages (functional specification, sheets TS P1 Home and
+"""Plant visual management dashboard V27: the Trial synthesis pages (functional specification, sheets TS P1 Home and
 TS P2 Summary) in the same report, with the Relief design. The home page and the other pages are not changed.
 
 Usage:  python add_trial_pages.py <V22 .pbix saved by Power BI Desktop> [settings.json] [--range START END]
@@ -10,13 +10,14 @@ Usage:  python add_trial_pages.py <V22 .pbix saved by Power BI Desktop> [setting
   Run #, KPC label, Key field, and Trial type. Header card: Run, the run chosen (Project and Version are out of
   scope, V24). Key field, target value and Method: from the data product (V26: Environment parameter, QUAL by
   default, the catalog that has them; empty in PRD).
-- Home: H01 general conformity rate (donut, OK / NOK of the measured values), H02 conformity rate per coquille,
-  H04 part tests and H05 characteristics (OK % / NOK %, worst first), H03 population per coquille (mean, StDev,
-  measurements; distinct parts wait for part_traceability).
+- Home: H04 / H05 as one Pass & Fail chart (OK % / NOK %, worst first) with a Test name / Characteristic switch, a
+  field parameter (V27, client feedback); H01 general conformity rate (donut, OK / NOK of the measured values), H02
+  conformity rate per coquille (stacked to 100 %), H03 population per coquille (mean, StDev, measurements; distinct
+  parts wait for part_traceability).
 - Summary: the capability / statistical matrix, Inspection plan > Test name > Characteristic, columns of the text of
   the specification (decisions in ts_model.py), exportable.
 The model gets the trial columns (build_template.py) and the measures of ts_model.py: the output is a template,
-out/Plant visual management dashboard V26.pbit (data reloaded on opening). Page backgrounds: out/bg_r_ts_home.png and
+out/Plant visual management dashboard V27.pbit (data reloaded on opening). Page backgrounds: out/bg_r_ts_home.png and
 out/bg_r_ts_summary.png (render them first: README).
 """
 import argparse
@@ -42,7 +43,7 @@ from update_filters import is_slicer, visuals  # noqa: E402
 
 bt = pm.bt
 T = bt.T
-OUT_NAME = "Plant visual management dashboard V26"
+OUT_NAME = "Plant visual management dashboard V27"
 TS_KEYS = ("ts_home", "ts_summary")
 SYNC = "Trial "  # sync groups of the trial filters: shared by the two trial pages only
 TRIAL_TYPES = ("Trial", "Development")
@@ -64,9 +65,9 @@ def field(kind, name):
     return {kind: {"Expression": {"SourceRef": {"Entity": T}}, "Property": name}}
 
 
-def lit_filter(column, values):
-    """Categorical "In" filter on a Quality Tracker column (PBIR filter definition)."""
-    return {"Version": 2, "From": [{"Name": "q", "Entity": T, "Type": 0}],
+def lit_filter(column, values, entity=T):
+    """Categorical "In" filter on a column (PBIR filter definition)."""
+    return {"Version": 2, "From": [{"Name": "q", "Entity": entity, "Type": 0}],
             "Where": [{"Condition": {"In": {
                 "Expressions": [{"Column": {"Expression": {"SourceRef": {"Source": "q"}}, "Property": column}}],
                 "Values": [[{"Literal": {"Value": f"'{v}'"}}] for v in values]}}}]}
@@ -146,15 +147,43 @@ def run_card(card_like, page):
     return c
 
 
-def pass_fail_bars(bar_like, vco, rect, category, display, fail, ok, tooltip, title, subtitle):
-    """OK % / NOK % per test or characteristic (sums to 100 %), the worst first."""
-    query = {"queryState": {"Category": {"projections": [col(category, display, active=True)]},
-                            "Y": {"projections": [mea(fail, "NOK %"), mea(ok, "OK %")]},
-                            "Tooltips": {"projections": [mea(tooltip[0], tooltip[1])]}},
-             "sortDefinition": {"sort": [{"field": field("Measure", fail), "direction": "Descending"}]}}
+BREAKDOWN = ts_model.BREAKDOWN  # field parameter: Test name / Characteristic
+BREAKDOWN_COL = {"Column": {"Expression": {"SourceRef": {"Entity": BREAKDOWN}}, "Property": BREAKDOWN}}
+
+
+def pass_fail_chart(bar_like, vco):
+    """H04 + H05: OK % / NOK % (sums to 100 %), the worst first, on the field chosen with the switch (field parameter:
+    the visual shows its first field, Test name, and Power BI replaces it with the field chosen)."""
+    first = ts_model.BREAKDOWN_ITEMS[0][1].split("[")[1].rstrip("]")
+    query = {"queryState": {"Category": {"projections": [col(first, ts_model.BREAKDOWN_ITEMS[0][0], active=True)],
+                                         "fieldParameters": [{"parameterExpr": BREAKDOWN_COL, "index": 0, "length": 1}]},
+                            "Y": {"projections": [mea("TS NOK %", "NOK %"), mea("TS OK %", "OK %")]},
+                            "Tooltips": {"projections": [mea("TS Assessed", "Assessed")]}},
+             "sortDefinition": {"sort": [{"field": field("Measure", "TS NOK %"), "direction": "Descending"}]}}
     objects = copy.deepcopy(bar_like["visual"]["objects"])
-    objects["dataPoint"] = series_colours((fail, ORANGE), (ok, BLUE))
-    return chart(bar_like, "barChart", rect, query, objects, titled(vco, title, subtitle))
+    objects["dataPoint"] = series_colours(("TS NOK %", ORANGE), ("TS OK %", BLUE))
+    objects["valueAxis"] = [P(show=B(False), showAxisTitle=B(False), gridlineShow=B(False))]
+    objects["categoryAxis"][0]["properties"]["showAxisTitle"] = B(False)
+    v = untitled(vco)  # title, subtitle and switch are drawn above the chart, in the card
+    v["padding"] = [P(top=N(0), bottom=N(10), left=N(16), right=N(16))]
+    return chart(bar_like, "barChart", DR.ts_pf_chart_rect(), query, objects, v)
+
+
+def breakdown_switch(period_like):
+    """Test name / Characteristic: the button slicer of the period track, on the field parameter, one choice always
+    (Test name at first)."""
+    s = A.clone(period_like, *DR.ts_switch_slicer_rect(), hidden=False)
+    s["visual"]["query"] = {"queryState": {"Values": {"projections": [
+        {"field": BREAKDOWN_COL, "queryRef": f"{BREAKDOWN}.{BREAKDOWN}", "nativeQueryRef": BREAKDOWN, "active": True}]}}}
+    s["visual"].pop("syncGroup", None)
+    s.pop("filterConfig", None)
+    o = s["visual"]["objects"]
+    first = ts_model.BREAKDOWN_ITEMS[0][0]
+    o["general"] = [P(filter={"filter": lit_filter(BREAKDOWN, [first], entity=BREAKDOWN)})]
+    o["selection"] = [P(singleSelect=B(True), strictSingleSelect=B(True), selectAllCheckboxEnabled=B(False))]
+    n = len(ts_model.BREAKDOWN_ITEMS)
+    o["layout"] = [P(rowCount=I(1), columnCount=I(n), maxTiles=I(n), cellPadding=I(2), backgroundShow=B(False))]
+    return s
 
 
 def donut(bar_like, vco, rect):
@@ -172,22 +201,22 @@ def donut(bar_like, vco, rect):
     return chart(bar_like, "donutChart", rect, query, objects, v)
 
 
-def columns(bar_like, vco, rect, measures, title=None, subtitle=None, legend=False, label_format=None):
-    """Columns per coquille: H02 (OK % / NOK %) and the small charts of H03 (one measure, no title)."""
+def columns(bar_like, vco, rect, measures, title=None, subtitle=None, legend=False, stacked=False):
+    """Columns per coquille: H02 (OK % / NOK % stacked to 100 %, labels inside) and the small charts of H03 (one
+    measure, no title, values in full: no K)."""
     query = {"queryState": {"Category": {"projections": [col("Coquille", "Coquille", active=True)]},
                             "Y": {"projections": [mea(name, display) for name, display, _ in measures]}},
              "sortDefinition": {"sort": [{"field": field("Column", "Coquille"), "direction": "Ascending"}]}}
     objects = {
         "dataPoint": series_colours(*[(name, colour) for name, _, colour in measures]),
-        "labels": [P(show=B(True), color=C(TEXT), fontSize=N(8), labelPosition=S("OutsideEnd"))],
+        "labels": [P(show=B(True), color=C("#FFFFFF" if stacked else TEXT), fontSize=N(8), labelDisplayUnits=N(1),
+                     labelPosition=S("InsideCenter" if stacked else "OutsideEnd"))],
         "legend": [P(show=B(legend), position=S("TopRight"), showTitle=B(False), fontSize=N(9), labelColor=C(TEXT))],
-        "valueAxis": [P(show=B(False), gridlineShow=B(False))],
+        "valueAxis": [P(show=B(False), showAxisTitle=B(False), gridlineShow=B(False))],
         "categoryAxis": [P(show=B(True), showAxisTitle=B(False), fontSize=N(8.5), labelColor=C(TEXT))],
     }
-    if label_format:
-        objects["labels"][0]["properties"]["labelDisplayUnits"] = N(1)
     v = titled(vco, title, subtitle) if title else untitled(vco)
-    return chart(bar_like, "clusteredColumnChart", rect, query, objects, v)
+    return chart(bar_like, "columnChart" if stacked else "clusteredColumnChart", rect, query, objects, v)
 
 
 MATRIX_COLUMNS = [  # (measure, column title, width): the order of the text of the specification
@@ -257,6 +286,7 @@ def templates(defs, keys):
                    and '"Characteristic"' in json.dumps(v["visual"]["query"])],
         "bar": [v for v in vis if v["visual"]["visualType"] == "barChart"
                 and '"Part"' in json.dumps(v["visual"]["query"])],
+        "period": [v for v in vis if v["visual"]["visualType"] == "advancedSlicerVisual"],
     }
     cpk = visuals(defs, keys["cpk"])
     pick["table"] = [v for v in cpk if v["visual"]["visualType"] == "tableEx" and v["position"]["width"] > 1000]
@@ -270,15 +300,11 @@ def home_visuals(t, page):
     vco = t["bar"]["visual"]["visualContainerObjects"]
     cards = DR.TS_HOME_CARDS
     out = [
-        pass_fail_bars(t["bar"], vco, cards["h04"], "Process Name", "Test name", "Inspection Fail %",
-                       "Inspection Pass %", ("Inspections Assessed", "Assessed tests"), "Part tests – Pass & Fail",
-                       "Share of tests OK and NOK (test status) · worst first"),
-        pass_fail_bars(t["bar"], vco, cards["h05"], "Characteristic", "Characteristic", "Char Fail %", "Char Pass %",
-                       ("Char Evaluated", "Evaluated values"), "Characteristics – Pass & Fail",
-                       "Share of measured values OK and NOK · worst first"),
+        pass_fail_chart(t["bar"], vco),
+        breakdown_switch(t["period"]),
         donut(t["bar"], vco, cards["h01"]),
         columns(t["bar"], vco, cards["h02"], [("Char Pass %", "OK %", BLUE), ("Char Fail %", "NOK %", ORANGE)],
-                "Conformity rate per coquille", "Share of measured values OK and NOK", legend=True),
+                "Conformity rate per coquille", "Share of measured values OK and NOK", legend=True, stacked=True),
     ]
     cells = DR.ts_h03_cells()
     for key, measure, display in (("mean", "TS Coquille Mean", "Mean"), ("sigma", "TS Coquille Sigma", "StDev"),

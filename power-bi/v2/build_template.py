@@ -478,10 +478,35 @@ def table_tmdl(name, columns, measures, source_m, info=None, sort_by=None, polic
     return "\n".join(lines) + "\n"
 
 
+def field_parameter_tmdl(name, items):
+    """TMDL of a field parameter, as Power BI Desktop writes it: a calculated table of (name shown, field, order),
+    the field column flagged as parameter (ParameterMetadata), the name column grouped by it.
+    items: [(name shown, 'Table'[Column])]."""
+    fields, order = f"{name} Fields", f"{name} Order"
+    rows = ",\n".join(f'\t\t\t\t    ("{label}", NAMEOF({ref}), {i})' for i, (label, ref) in enumerate(items))
+    return "\n".join([
+        f"table {tmdl_name(name)}", f"\tlineageTag: {uuid.uuid4()}", "",
+        f"\tcolumn {tmdl_name(name)}", "\t\tdataType: string", f"\t\tlineageTag: {uuid.uuid4()}",
+        "\t\tsummarizeBy: none", "\t\tsourceColumn: [Value1]", f"\t\tsortByColumn: {tmdl_name(order)}", "",
+        "\t\trelatedColumnDetails", f"\t\t\tgroupByColumn: {tmdl_name(fields)}", "",
+        "\t\tannotation SummarizationSetBy = Automatic", "",
+        f"\tcolumn {tmdl_name(fields)}", "\t\tdataType: string", "\t\tisHidden", f"\t\tlineageTag: {uuid.uuid4()}",
+        "\t\tsummarizeBy: none", "\t\tsourceColumn: [Value2]", f"\t\tsortByColumn: {tmdl_name(order)}", "",
+        "\t\textendedProperty ParameterMetadata =", "\t\t\t\t{", '\t\t\t\t  "version": 3,', '\t\t\t\t  "kind": 2',
+        "\t\t\t\t}", "", "\t\tannotation SummarizationSetBy = Automatic", "",
+        f"\tcolumn {tmdl_name(order)}", "\t\tdataType: int64", "\t\tisHidden", "\t\tformatString: 0",
+        f"\t\tlineageTag: {uuid.uuid4()}", "\t\tsummarizeBy: sum", "\t\tsourceColumn: [Value3]", "",
+        "\t\tannotation SummarizationSetBy = Automatic", "",
+        f"\tpartition {tmdl_name(name)} = calculated", "\t\tmode: import", "\t\tsource =", "\t\t\t\t{",
+        rows, "\t\t\t\t}", "", f"\tannotation PBI_Id = {uuid.uuid4().hex}", "",
+    ]) + "\n"
+
+
 def write_model(out, settings, source_m=None, columns=None, extra_measures=(), extra_tables=(), policy=None,
                 relationships=()):
     """TMDL model in out/model. source_m / columns replace the Quality Tracker query and column list (variants).
-    extra_measures go to Quality Tracker, extra_tables are table_tmdl() keyword arguments, policy is the
+    extra_measures go to Quality Tracker, extra_tables are table_tmdl() keyword arguments (or {"name", "tmdl"} for a
+    calculated table written as is, such as a field parameter: not a query), policy is the
     incremental refresh policy of Quality Tracker. relationships: (from table, from column, to table, to column,
     to cardinality), filters flowing from the "to" table to the "from" table."""
     source_m = source_m or m_source()
@@ -492,14 +517,15 @@ def write_model(out, settings, source_m=None, columns=None, extra_measures=(), e
     (model_dir / "tables").mkdir(parents=True)
     (model_dir / "database.tmdl").write_text("database 'Quality Dashboard'\n\tcompatibilityLevel: 1601\n\n")
     names = [T] + [t["name"] for t in extra_tables]
+    queries = [T] + [t["name"] for t in extra_tables if "tmdl" not in t]
     (model_dir / "model.tmdl").write_text(
         "model Model\n\tculture: en-US\n\n"
         "\tannotation __PBI_TimeIntelligenceEnabled = 0\n\n"
         '\tannotation PBI_QueryOrder = ["Environment","DatabricksHost","DatabricksHttpPath","RangeStart","RangeEnd",'
-        + ",".join(f'"{n}"' for n in names) + "]\n\n"
+        + ",".join(f'"{n}"' for n in queries) + "]\n\n"
         + "".join(f"ref table {tmdl_name(n)}\n" for n in names) + "\n")
     for t in extra_tables:
-        (model_dir / "tables" / f"{t['name']}.tmdl").write_text(table_tmdl(**t))
+        (model_dir / "tables" / f"{t['name']}.tmdl").write_text(t["tmdl"] if "tmdl" in t else table_tmdl(**t))
 
     rs = settings["range_start"].split("-")
     re_ = settings["range_end"].split("-")

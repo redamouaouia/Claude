@@ -78,6 +78,22 @@ BASE = [
       "0.00", FOLDER, "Cpk = min(USL - X bar, X bar - LSL) / (3 sigma); one-sided when only one limit exists."),
 ]
 
+# Page 1, client feedback of 02/12/2026: "Part tests" and "Characteristics – Pass & Fail" become one chart, with a field
+# parameter to choose the axis (Test name or Characteristic). OK % / NOK % follow the choice: the test status
+# (process_status) per test, the characteristic results per characteristic, as in the text of the specification.
+BREAKDOWN = "Trial Breakdown"
+BREAKDOWN_ITEMS = [("Test name", f"{Q}[Process Name]"), ("Characteristic", f"{Q}[Characteristic]")]
+
+
+def extra_tables():
+    return [dict(name=BREAKDOWN, tmdl=cm.bt.field_parameter_tmdl(BREAKDOWN, BREAKDOWN_ITEMS))]
+
+
+def by_breakdown(test, char):
+    return (f"VAR _by = SELECTEDVALUE('{BREAKDOWN}'[{BREAKDOWN} Order])\nRETURN\n"
+            f"\tIF(_by = 1, {char}, {test})")
+
+
 HOME = [  # page 1
     m("TS One Characteristic",
       f"INT(HASONEVALUE({Q}[Part]) && HASONEVALUE({Q}[Test]) && HASONEVALUE({CHAR}))", "0", FOLDER,
@@ -86,6 +102,12 @@ HOME = [  # page 1
       "Mean of the measured values, for one characteristic at a time (H03, per coquille)."),
     m("TS Coquille Sigma", "IF([TS One Characteristic] = 1, [TS Sigma])", "0.###", FOLDER,
       "Sigma (average moving range / 1.128), for one characteristic at a time (H03, per coquille)."),
+    m("TS OK %", by_breakdown("[Inspection Pass %]", "[Char Pass %]"), "0.0%", FOLDER,
+      "OK share of the Pass & Fail chart: tests (status) by test name, measured values by characteristic."),
+    m("TS NOK %", by_breakdown("[Inspection Fail %]", "[Char Fail %]"), "0.0%", FOLDER,
+      "NOK share of the Pass & Fail chart: tests (status) by test name, measured values by characteristic."),
+    m("TS Assessed", by_breakdown("[Inspections Assessed]", "[Char Evaluated]"), "#,0", FOLDER,
+      "Tests assessed (by test name) or values evaluated (by characteristic): tooltip of the Pass & Fail chart."),
     m("TS Run Label",
       f"VAR _n = DISTINCTCOUNT({Q}[Run Number])\nRETURN\n\tSWITCH(\n\t\tTRUE(),\n"
       f"\t\tNOT ISFILTERED({Q}[Run Number]), \"All runs\",\n\t\t_n = 1, SELECTEDVALUE({Q}[Run Number]),\n"

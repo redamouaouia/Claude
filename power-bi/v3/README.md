@@ -403,6 +403,28 @@ environnement). Pour changer d'environnement :
 
 `add_trial_pages.py` produit `out/Plant visual management dashboard V26.pbit`.
 
+## V27 : Trial synthesis – Home, un seul graphique Pass & Fail avec paramètre de champ
+
+Retour client du 02/12/2026 : « Part tests – Pass & Fail » et « Characteristics – Pass & Fail » deviennent un seul
+graphique.
+- **Le paramètre de champ** : un interrupteur Test name / Characteristic, en haut à droite de la carte, choisit l'axe.
+  C'est un paramètre de champ Power BI, la table calculée `Trial Breakdown` (`NAMEOF`).
+- **Les mesures suivent le choix** (`TS OK %`, `TS NOK %`, `TS Assessed`) : le statut des tests (process_status) par
+  test, les résultats des valeurs mesurées par caractéristique, comme le demande le texte de la spec.
+- **La place libérée** :
+  - le graphique Pass & Fail occupe la colonne de gauche ;
+  - en haut à droite, le donut et la conformité par coquille sont plus larges ;
+  - en dessous, la population par coquille a des cases 60 % plus grandes.
+- **Les corrections vues sur la capture de Desktop** :
+  - plus de titre d'axe « NOK % et OK % » sous les barres ;
+  - la conformité par coquille est en colonnes empilées à 100 %, avec les pourcentages à l'intérieur, et non plus des
+    colonnes côte à côte dont les étiquettes se chevauchaient ;
+  - les nombres de mesures s'affichent en entier, et non plus « 0K ».
+
+Le modèle reçoit la table `Trial Breakdown` (`field_parameter_tmdl` dans `v2/build_template.py`). L'outil
+`tools/tmdl2json` relit maintenant le modèle en mode Power BI, à cause des propriétés propres aux paramètres de champ.
+La sortie est `out/Plant visual management dashboard V27.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -518,7 +540,7 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_filter_recap.py "<V21.pbix>" --range 2026-11-01 2026-12-01
     ```
 
-18. Pages Trial synthesis (V23 à V26 ; environnements et champs de la data product : `ENVIRONMENTS` dans
+18. Pages Trial synthesis (V23 à V27 ; environnements et champs de la data product : `ENVIRONMENTS` dans
     `v2/build_template.py`), sur le `.pbix` V22, après le rendu de leurs fonds :
     ```bash
     python -c "import design_r as R; [open(f'out/bg_r_{p}.html','w').write(R.render_html(p)) for p in R.TS_PAGES]"

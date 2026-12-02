@@ -75,5 +75,6 @@ def write_model(work, settings):
     measures = (cm.CPK_MEASURES + cm.HOME_MEASURES + PERIOD_MEASURES + tm.TREND_MEASURES + om.OVERVIEW_MEASURES
                 + cu.CUMUL_MEASURES + fm.FILTER_MEASURES + ts_model.TS_MEASURES)
     return bt.write_model(work, settings, extra_measures=measures,
-                          extra_tables=cm.extra_tables() + [PERIOD_TABLE] + fm.extra_tables(), policy=cm.QT_POLICY,
+                          extra_tables=cm.extra_tables() + [PERIOD_TABLE] + fm.extra_tables()
+                          + ts_model.extra_tables(), policy=cm.QT_POLICY,
                           relationships=RELATIONSHIPS)

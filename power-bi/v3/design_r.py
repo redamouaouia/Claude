@@ -102,14 +102,34 @@ TS_CAPTION_Y = 116  # "TRIAL SYNTHESIS" in the rail, above its two pages
 TS_NAV = {key: (26, 134 + i * 46, 128, 38) for i, (_, key) in enumerate(D.TS_NAV)}
 CHIP_TS_W, CHIP_TS_H = 176, 36
 TS_GAP = 10
-_COL_C = X0 + 300 + GAP + 330 + GAP  # page 1: tests, characteristics, then the right column
+# Page 1 (client feedback of 02/12/2026): H04 and H05 are one Pass & Fail chart with a Test name / Characteristic
+# switch (field parameter), on the left; the right column gets the room: conformity donut and per coquille on top,
+# the population per coquille below.
+_PF_W, _TOP_H, _DONUT_W = 420, 250, 240
+_COL_C = X0 + _PF_W + GAP
 TS_HOME_CARDS = {
-    "h04": (X0, CONTENT_Y0, 300, CONTENT_Y1 - CONTENT_Y0),  # Part tests - Pass & Fail
-    "h05": (X0 + 300 + GAP, CONTENT_Y0, 330, CONTENT_Y1 - CONTENT_Y0),  # Characteristics - Pass & Fail
-    "h01": (_COL_C, CONTENT_Y0, 170, 268),  # General conformity rate
-    "h02": (_COL_C + 170 + GAP, CONTENT_Y0, X1 - (_COL_C + 170 + GAP), 268),  # Conformity rate per coquille
-    "h03": (_COL_C, CONTENT_Y0 + 268 + GAP, X1 - _COL_C, CONTENT_Y1 - (CONTENT_Y0 + 268 + GAP)),  # per coquille
+    "pf": (X0, CONTENT_Y0, _PF_W, CONTENT_Y1 - CONTENT_Y0),  # Pass & Fail, by test name or by characteristic
+    "h01": (_COL_C, CONTENT_Y0, _DONUT_W, _TOP_H),  # General conformity rate
+    "h02": (_COL_C + _DONUT_W + GAP, CONTENT_Y0, X1 - (_COL_C + _DONUT_W + GAP), _TOP_H),  # per coquille
+    "h03": (_COL_C, CONTENT_Y0 + _TOP_H + GAP, X1 - _COL_C, CONTENT_Y1 - (CONTENT_Y0 + _TOP_H + GAP)),  # per coquille
 }
+TS_PF_HEAD = 58  # title, subtitle and switch of the Pass & Fail card, drawn in the background; the chart below
+
+
+def ts_switch_rect():
+    """Track of the Test name / Characteristic switch, top right of the Pass & Fail card."""
+    x, y, w, h = TS_HOME_CARDS["pf"]
+    return (x + w - 16 - 200, y + 14, 200, 30)
+
+
+def ts_switch_slicer_rect():
+    x, y, w, h = ts_switch_rect()
+    return (x + 3, y + 3, w - 6, h - 6)
+
+
+def ts_pf_chart_rect():
+    x, y, w, h = TS_HOME_CARDS["pf"]
+    return (x, y + TS_PF_HEAD, w, h - TS_PF_HEAD)
 TS_H03_HEAD = 48  # title and subtitle of H03, drawn in the background
 TS_H03_ITEMS = [("mean", "Mean"), ("sigma", "StDev"), ("count", "Measurements"), ("parts", "Distinct parts")]
 TS_MATRIX = (X0, CONTENT_Y0, X1 - X0, CONTENT_Y1 - CONTENT_Y0)
@@ -378,10 +398,17 @@ def ts_wells_html():
 
 
 def ts_home_artwork():
-    """H03: title, subtitle and the four cells (the fourth awaits part_traceability)."""
+    """Pass & Fail: title, subtitle and the track of its switch. H03: title, subtitle and the four cells (the fourth
+    awaits part_traceability)."""
+    px, py, pw, ph = TS_HOME_CARDS["pf"]
+    tx, ty, tw, th = ts_switch_rect()
+    out = (f'<div class="h03" style="left:{px + 18}px;top:{py + 13}px">Pass &amp; Fail'
+           f'<span>OK / NOK share · worst first</span></div>'
+           f'<div class="well" style="left:{tx}px;top:{ty}px;width:{tw}px;height:{th}px;border-radius:11px;'
+           f'box-shadow:inset 0 1px 3px rgba(16,40,80,.14), inset 0 -1px 0 rgba(255,255,255,.95)"></div>')
     x, y, w, h = TS_HOME_CARDS["h03"]
-    out = (f'<div class="h03" style="left:{x + 16}px;top:{y + 11}px">Part traceability per coquille'
-           f'<span>Mean and StDev for one characteristic at a time</span></div>')
+    out += (f'<div class="h03" style="left:{x + 16}px;top:{y + 11}px">Part traceability per coquille'
+            f'<span>Mean and StDev for one characteristic at a time</span></div>')
     cells = ts_h03_cells()
     for key, label in TS_H03_ITEMS:
         cx, cy, cw, ch = cells[key]
