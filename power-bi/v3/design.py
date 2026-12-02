@@ -161,7 +161,7 @@ PAGES["home"] = {
 # their own section of the rail and their own filters (synced between the two pages only), on the trial rows.
 TS_NAV = [("Home", "ts_home"), ("Summary", "ts_summary")]
 TS_ICONS = {"ts_home": "pie", "ts_summary": "doc"}
-TS_SLICERS = [  # (field, name shown, relative width)
+TS_SLICERS = [  # (field, name shown, relative width); Key Field: empty well until the data product has it
     ("Part", "Inspection plan", 1.45), ("Process Name", "Test name", 1.3), ("Characteristic", "Characteristic", 1.3),
     ("Run Number", "Run #", 0.85), ("KPC", "KPC label", 0.8), ("Key Field", "Key field", 0.8),
     ("Trial Type", "Trial type", 0.9),

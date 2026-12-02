@@ -368,9 +368,12 @@ def ts_header_html(page):
 
 def ts_wells_html():
     out = ""
-    for (x, w), (_, label, _) in zip(ts_slots(), D.TS_SLICERS):
+    import ts_model  # Key Field: a slicer once the data product has the field, else "awaiting data"
+    for (x, w), (field, label, _) in zip(ts_slots(), D.TS_SLICERS):
+        todo = ('<span class="todo">awaiting data</span>'
+                if field == "Key Field" and not ts_model.ready("key_field") else "")
         out += (f'<div class="well" style="left:{x}px;top:{FILTER_Y}px;width:{w}px;height:{FILTER_H}px">'
-                f'<b>{html.escape(label)}</b></div>')
+                f'<b>{html.escape(label)}</b>{todo}</div>')
     return out
 
 

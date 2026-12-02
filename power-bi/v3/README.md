@@ -369,6 +369,20 @@ TS Range, TS USL, TS LSL (`v2/build_template.py`). Il reçoit aussi 36 mesures (
 `add_trial_pages.py` produit maintenant `out/Plant visual management dashboard V24.pbit`, toujours à partir du `.pbix`
 V22.
 
+## V25 : le rapport s'actualise sans les champs absents
+
+La V24 lisait `nominal_value`, `kpc_code_raw` et `statistical_method`. Le 02/12/2026, aucune de ces colonnes
+n'existe dans `dp_cpower_qda_quality_tracker` (vérifié dans `information_schema.columns`), donc l'actualisation
+échouait.
+
+Les trois champs sont maintenant un réglage, `TS_FIELDS` dans `v2/build_template.py`, à `None` tant que la data
+product ne les a pas :
+- la requête lit alors une valeur vide (NULL), et le modèle garde ses colonnes (TS Nominal, Key Field, Method) ;
+- les pages affichent « awaiting data » (filtre Key field) ou « – » (colonnes Target value, Key field, Method).
+
+Le jour où un champ arrive, il suffit de mettre le nom de sa colonne dans `TS_FIELDS`, puis de relancer
+`add_trial_pages.py`. La sortie est `out/Plant visual management dashboard V25.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -484,8 +498,8 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_filter_recap.py "<V21.pbix>" --range 2026-11-01 2026-12-01
     ```
 
-18. Pages Trial synthesis (V23, puis V24 avec les champs de la data product), sur le `.pbix` V22, après le rendu de
-    leurs fonds :
+18. Pages Trial synthesis (V23 à V25 ; champs de la data product : `TS_FIELDS` dans `v2/build_template.py`), sur le
+    `.pbix` V22, après le rendu de leurs fonds :
     ```bash
     python -c "import design_r as R; [open(f'out/bg_r_{p}.html','w').write(R.render_html(p)) for p in R.TS_PAGES]"
     ```

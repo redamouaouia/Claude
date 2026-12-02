@@ -49,6 +49,25 @@ TRIAL = ("lower(reason_for_inspection) RLIKE '(^|[^a-z])trial|ensayo|essai|devel
 # without limits: Cp and Cpk need them, mean, sigma, min and max do not).
 IN_TS = (f"({TRIAL}) AND characteristic_type = 'variable' AND characteristic_value_num IS NOT NULL "
          "AND characteristic_value_num < 100000")
+# Fields of the data product for the trial pages: the column name, or None while the data product does not have it
+# (checked on 02/12/2026: none of the three is in the table yet). A missing field is read as NULL, so the model keeps
+# its columns, and the trial pages show "awaiting data" in its place. When the data team adds one, set its name here.
+TS_FIELDS = {
+    "nominal": None,  # nominal / target value of the characteristic (announced as nominal_value)
+    "key_field": None,  # Key Field: critical characteristic symbol, DOKUPFLICHT in QDA (kpc_code_raw in the spec)
+    "method": None,  # statistical method, METHODE in QDA (statistical_method in the spec)
+}
+
+
+def ts_field_sql(key, kind):
+    name = TS_FIELDS[key]
+    if name is None:
+        return f"CAST(NULL AS {kind})"
+    if kind == "DOUBLE":
+        return f"try_cast({name} AS DOUBLE)"  # a text that is not a number gives NULL, never an error
+    return f"NULLIF(trim(CAST({name} AS STRING)), '')"
+
+
 RUN_SQL = ("CASE WHEN run_number IS NULL OR upper(trim(run_number)) IN ('', '0', '00', 'N/A', 'NA', '-') "
            "THEN '(none)' ELSE trim(run_number) END")  # free text in QDA: the empty and dummy values together
 COQUILLE_SQL = ("CASE WHEN cooling_coquille IS NULL OR trim(cooling_coquille) = '' THEN '(none)' "
@@ -69,15 +88,15 @@ LATEST_SQL = [
 ]
 SQL_LINES = [
     *LATEST_SQL,
-    "  SELECT",  # the 27 columns read from the table, and the values derived from them
+    "  SELECT",  # the 24 columns read from the table (27 with TS_FIELDS), and the values derived from them
     "    plant, posting_date, process, characteristic, characteristic_status, process_status,",
     "    key_order_inspection_plan_index_plant, process_id, date_time, bmm_machine, kpc, key_kpc,",
     "    run_number, cooling_coquille,",
     # Trial synthesis: nominal (target value), Key Field symbol (DOKUPFLICHT) and statistical method (METHODE) of the
-    # characteristic, added to the data product for the trial pages
-    "    try_cast(nominal_value AS DOUBLE) AS nominal_num,",
-    "    NULLIF(trim(CAST(kpc_code_raw AS STRING)), '') AS key_field,",
-    "    NULLIF(trim(CAST(statistical_method AS STRING)), '') AS stat_method,",
+    # characteristic, NULL while the data product does not have them (TS_FIELDS)
+    f"    {ts_field_sql('nominal', 'DOUBLE')} AS nominal_num,",
+    f"    {ts_field_sql('key_field', 'STRING')} AS key_field,",
+    f"    {ts_field_sql('method', 'STRING')} AS stat_method,",
     "    characteristic_result, characteristic_value_num, lsl_inspection_plan, usl_inspection_plan,",
     # The table stores the alert (reaction) limits in thousandths of the unit of the values (3 decimals): back to
     # the unit of the values, as the tolerance (client feedback: UCL at the wrong order of magnitude).
