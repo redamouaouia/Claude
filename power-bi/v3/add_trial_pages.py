@@ -1,24 +1,28 @@
-"""Plant visual management dashboard V27: the Trial synthesis pages (functional specification, sheets TS P1 Home and
+"""Plant visual management dashboard V28: the Trial synthesis pages (functional specification, sheets TS P1 Home and
 TS P2 Summary) in the same report, with the Relief design. The home page and the other pages are not changed.
 
-Usage:  python add_trial_pages.py <V22 .pbix saved by Power BI Desktop> [settings.json] [--range START END]
+Usage:  python add_trial_pages.py <.pbix saved by Power BI Desktop, V22 or later> [settings.json] [--range START END]
 
 - Two pages: "Trial synthesis – Home" and "Trial synthesis – Summary", on the trial rows only (page filter on
   Trial Type: Trial or Development, from the inspection reason). Their rail has its own section (Home, Summary) and
-  "‹ Home" back to the home page; they are not on the home page yet.
-- Filters of the specification, synced between the two pages only: Inspection plan, Test name, Characteristic,
-  Run #, KPC label, Key field, and Trial type. Header card: Run, the run chosen (Project and Version are out of
-  scope, V24). Key field, target value and Method: from the data product (V26: Environment parameter, QUAL by
-  default, the catalog that has them; empty in PRD).
+  "‹ Home" back to the home page; they are not on the home page yet. A report that has them already (V23 to V27)
+  gets them built again, with the same page ids.
+- Filters of the specification, synced between the two pages only: Inspection plan, Test name, Characteristic and
+  Run # in the filter bar; KPC label, Key field and Trial type in More filters, as on the other pages (V28, client
+  feedback): its button (orange outline when one of them has a selection), its panel with the reminder of each
+  selection and the recap of the other filters, Reset and Close, two bookmarks. Key field, target value and Method:
+  from the data product (V26: Environment parameter, QUAL by default, the catalog that has them; empty in PRD). The
+  header card of the run ("All runs") was removed (V28, client feedback).
 - Home: H04 / H05 as one Pass & Fail chart (OK % / NOK %, worst first) with a Test name / Characteristic switch, a
-  field parameter (V27, client feedback); H01 general conformity rate (donut, OK / NOK of the measured values), H02
-  conformity rate per coquille (stacked to 100 %), H03 population per coquille (mean, StDev, measurements; distinct
-  parts wait for part_traceability).
+  field parameter (V27); H01 general conformity rate (donut, OK / NOK of the measured values), H02 conformity rate
+  per coquille (stacked to 100 %), H03 population per coquille: mean and StDev (a line of text while they wait for
+  one characteristic), measurements, and distinct parts as a static preview image (in the page background) until
+  part_traceability is in the data product (V28, client feedback).
 - Summary: the capability / statistical matrix, Inspection plan > Test name > Characteristic, columns of the text of
   the specification (decisions in ts_model.py), exportable.
-The model gets the trial columns (build_template.py) and the measures of ts_model.py: the output is a template,
-out/Plant visual management dashboard V27.pbit (data reloaded on opening). Page backgrounds: out/bg_r_ts_home.png and
-out/bg_r_ts_summary.png (render them first: README).
+The model gets the trial columns (build_template.py), the measures of ts_model.py and those of the trial panel
+(filters_model.py): the output is a template, out/Plant visual management dashboard V28.pbit (data reloaded on
+opening). Page backgrounds: out/bg_r_ts_home.png and out/bg_r_ts_summary.png (render them first: README).
 """
 import argparse
 import copy
@@ -30,25 +34,30 @@ import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import add_filter_recap as AF  # noqa: E402  (recap of the other filters)
 import add_period_filter as PF  # noqa: E402  (page titles, background names)
 import add_reaction_limits as A  # noqa: E402  (cloning, checks, backgrounds)
+import add_selection_reminders as AS  # noqa: E402  (reminders under the panel filters, bookmarks)
 import design as D  # noqa: E402
 import design_r as DR  # noqa: E402
+import filters_model as fm  # noqa: E402
 import pbit_package as pkg  # noqa: E402
 import period_model as pm  # noqa: E402
 import restyle as R  # noqa: E402
 import ts_model  # noqa: E402
 from restyle import B, C, I, N, P, S, SEL  # noqa: E402
-from update_filters import is_slicer, visuals  # noqa: E402
+from update_filters import bookmarks_of, is_slicer, tiny_copy, visuals  # noqa: E402
 
 bt = pm.bt
 T = bt.T
-OUT_NAME = "Plant visual management dashboard V27"
+OUT_NAME = "Plant visual management dashboard V28"
 TS_KEYS = ("ts_home", "ts_summary")
 SYNC = "Trial "  # sync groups of the trial filters: shared by the two trial pages only
 TRIAL_TYPES = ("Trial", "Development")
 BLUE, ORANGE, TEXT, NAVY, MUTED2 = "#2F6EBA", "#ED7D31", "#1B2A41", "#0B2A5B", "#7A889C"
 HEADER_BLUE = "#1F4E79"  # header of the matrix (text of the specification)
+CELL = "#F5F7FB"  # the cells of H03 (design_r .cell)
+PANEL_X, PANEL_W, PANEL_TOP = 996, 268, 92  # More filters panel: as on the other pages
 ALL_POINTS = {"data": [{"dataViewWildcard": {"matchingOption": 1}}]}
 
 
@@ -107,25 +116,83 @@ def chart(like, vt, rect, query, objects, vco):
 
 
 # --------------------------------------------------------------------------- visuals of the trial pages
+def trial_slicer(like, rect, fname, label):
+    """A filter of the trial pages on a clone of a slicer of Characteristics: its field, no selection, synced
+    between the two trial pages only."""
+    s = A.clone(like, *rect)
+    s["visual"]["query"] = {"queryState": {"Values": {"projections": [col(fname, label, active=True)]}},
+                            "sortDefinition": {"sort": [{"field": field("Column", fname), "direction": "Ascending"}]}}
+    s["visual"].pop("expansionStates", None)
+    general = s["visual"]["objects"].setdefault("general", [{"properties": {}}])[0].setdefault("properties", {})
+    for k in ("filter", "selfFilter"):
+        general.pop(k, None)
+    s["visual"]["syncGroup"] = {"groupName": SYNC + label, "fieldChanges": True, "filterChanges": True}
+    s.pop("filterConfig", None)
+    return s
+
+
 def slicers(slicer_like):
-    """The filters of the trial pages, in the wells of design_r (Key field once the data product has it)."""
+    """The filter bar of the trial pages, in the wells of design_r (More filters after them)."""
     out = []
-    for (fname, label, _), (x, w) in zip(D.TS_SLICERS, DR.ts_slots()):
-        if fname == "Key Field" and not ts_model.ready("key_field"):
-            continue
-        s = A.clone(slicer_like, *DR.slicer_rect(x, w), hidden=False)
-        s["visual"]["query"] = {"queryState": {"Values": {"projections": [col(fname, label, active=True)]}},
-                                "sortDefinition": {"sort": [{"field": field("Column", fname),
-                                                             "direction": "Ascending"}]}}
-        s["visual"].pop("expansionStates", None)
-        general = s["visual"]["objects"].setdefault("general", [{"properties": {}}])[0].setdefault("properties", {})
-        for k in ("filter", "selfFilter"):
-            general.pop(k, None)
-        general["responsive"] = B(False)  # never folded into an icon
-        s["visual"]["syncGroup"] = {"groupName": SYNC + label, "fieldChanges": True, "filterChanges": True}
-        s.pop("filterConfig", None)
+    for (fname, label, _), (x, w) in zip(D.TS_SLICERS, DR.ts_slots()[:-1]):
+        s = trial_slicer(slicer_like, DR.slicer_rect(x, w), fname, label)
+        s.pop("isHidden", None)
+        s["visual"]["objects"]["general"][0]["properties"]["responsive"] = B(False)  # never folded into an icon
         out.append(s)
     return out
+
+
+def bookmark_like(like, pid, title, state):
+    """An empty bookmark of the More filters panel of a trial page (options of the other pages' bookmarks)."""
+    b = copy.deepcopy(like)
+    b["name"] = "Bookmark" + secrets.token_hex(10)
+    b["displayName"] = f"{title} – More filters {state}"
+    b["options"]["targetVisualNames"] = []
+    b["explorationState"]["activeSection"] = pid
+    b["explorationState"]["sections"] = {pid: {"visualContainers": {}}}
+    return b
+
+
+def more_filters(t, pid, title):
+    """More filters of a trial page, as on the other pages (V28): the button of the filter bar (orange outline when a
+    filter of the panel has a selection), the panel (clones of the Characteristics one) with KPC label, Key field and
+    Trial type, the reminder of each selection, the recap of the other filters, Reset and Close, opened and closed by
+    two bookmarks; a visible 4 px copy of each filter of the panel, so that Clear filters clears it (V20).
+    Returns (copies, button, panel visuals in z order, bookmarks)."""
+    p = t["panel"]
+    opened, closed = (bookmark_like(p["bookmark"], pid, title, state) for state in ("open", "closed"))
+    mx, mw = DR.ts_slots()[-1]
+    button = A.clone(p["more"], mx, DR.FILTER_Y, mw, DR.FILTER_H, hidden=False)
+    A.set_link(button, type="Bookmark", bookmark=opened["name"])
+    button["visual"]["objects"]["outline"] = [SEL({"show": B(True), "weight": N(1.5), "transparency": N(0), "lineColor": {
+        "solid": {"color": R.measure_expr(f"More Filters Outline {fm.TRIAL_SET}")}}}, R.DEFAULT)]
+    looks = {role: A.clone(p[role]) for role in ("dim", "sheet", "x_look", "reset", "close_look")}
+    hits = {role: A.clone(p[role]) for role in ("dim_hotspot", "x_hotspot", "close_hotspot")}
+    for v in hits.values():
+        A.set_link(v, type="Bookmark", bookmark=closed["name"])
+    for para in looks["sheet"]["visual"]["objects"]["general"][0]["properties"]["paragraphs"]:
+        for run in para["textRuns"]:
+            if "Selections apply" in run["value"]:
+                run["value"] = "Opened with the \u201cMore filters\u201d button. Selections apply to the two Trial synthesis pages."
+    schema = p["slicer"]["$schema"]
+    filters, reminders = [], []
+    pitch = AS.SLICER_H + AS.GAP + AS.LINE_H + AS.AFTER
+    items = [(f, label) for f, label in D.TS_PANEL if f != "Key Field" or ts_model.ready("key_field")]
+    for i, (fname, label) in enumerate(items):
+        y = PANEL_TOP + i * pitch
+        filters.append(trial_slicer(p["slicer"], (PANEL_X, y, PANEL_W, AS.SLICER_H), fname, label))
+        reminders.append(AS.reminder(schema, (PANEL_X, y + AS.SLICER_H + AS.GAP, PANEL_W, AS.LINE_H),
+                                     fm.SELECTION[f"'{T}'[{fname}]"], 0))
+    top = PANEL_TOP + (len(items) - 1) * pitch + AS.SLICER_H + AS.GAP + AS.LINE_H + AF.TABLE_GAP
+    recap = AF.recap_table(schema, (PANEL_X, top, PANEL_W, AF.BUTTONS_Y - AF.TABLE_BOTTOM_GAP - top),
+                           f"Other Filters {fm.TRIAL_SET}", 0)
+    panel = [looks["dim"], hits["dim_hotspot"], looks["sheet"], *reminders, recap, looks["x_look"], hits["x_hotspot"],
+             *filters, looks["reset"], looks["close_look"], hits["close_hotspot"]]
+    for v in panel:  # reminders and recap under the slicers: their drop-downs open over them
+        v["isHidden"] = True
+        AS.show_with_panel(opened, pid, v, hidden=False)
+        AS.show_with_panel(closed, pid, v, hidden=True)
+    return [tiny_copy(s) for s in filters], button, panel, [opened, closed]
 
 
 def rail(src, page_ids, key):
@@ -138,13 +205,21 @@ def rail(src, page_ids, key):
     return out
 
 
-def run_card(card_like, page):
-    c = A.clone(card_like, *DR.ts_chip_value_rect(page, "run"), hidden=False)
-    c["visual"]["query"] = {"queryState": {"Values": {"projections": [mea("TS Run Label", "Run")]}}}
-    o = c["visual"]["objects"]
-    o["labels"] = [P(color=C(NAVY), fontSize=N(10.5), fontFamily=S("Segoe UI Semibold"))]
-    o["categoryLabels"] = [P(show=B(False))]
-    return c
+def hint(schema, rect):
+    """Under the Mean and StDev charts of H03 (transparent, above it: they keep the clicks): a line of text while
+    they are empty, as they need one characteristic (measure TS Coquille Hint). A button shows a measure; its fill and
+    its 1 px border in the colour of the cell (add_selection_reminders.reminder)."""
+    x, y, w, h = rect
+    o = R.button_objects(fill=CELL)
+    o["text"] = [SEL({"show": B(True), "text": R.measure_expr("TS Coquille Hint"), "fontColor": C(MUTED2),
+                      "fontSize": N(9), "fontFamily": S("Segoe UI"), "horizontalAlignment": S("center"),
+                      "verticalAlignment": S("middle"), "topMargin": I(0), "bottomMargin": I(0), "leftMargin": I(18),
+                      "rightMargin": I(18)}, R.DEFAULT)]
+    return {"$schema": schema, "name": A.new_name(),
+            "position": {"x": x, "y": y, "z": 0, "height": h, "width": w, "tabOrder": 0},
+            "visual": {"visualType": "actionButton", "objects": o,
+                       "visualContainerObjects": R.vco_plain({"visualLink": [P(show=B(False))]}),
+                       "drillFilterOtherVisuals": True}}
 
 
 BREAKDOWN = ts_model.BREAKDOWN  # field parameter: Test name / Characteristic
@@ -293,7 +368,49 @@ def templates(defs, keys):
     bad = {k: len(v) for k, v in pick.items() if len(v) != 1}
     if bad:
         sys.exit(f"templates not found once on Characteristics / Cpk: {bad}")
-    return {k: v[0] for k, v in pick.items()}
+    out = {k: v[0] for k, v in pick.items()}
+    out["panel"] = panel_templates(defs, keys["chars"])
+    return out
+
+
+def panel_templates(defs, pid):
+    """The More filters panel of Characteristics (V22), model of the trial pages' panel: its visuals by role, its
+    "open" bookmark and the button that opens it."""
+    opened, _ = AS.panel_bookmarks(defs, pid, "chars")
+    by_name = {v["name"]: v for v in visuals(defs, pid)}
+    panel = [by_name[n] for n in opened["options"]["targetVisualNames"] if n in by_name]
+
+    def vt(v):
+        return v["visual"]["visualType"]
+
+    def pos(v):
+        return v["position"]
+
+    roles = {
+        "dim": lambda v: vt(v) == "textbox" and pos(v)["width"] >= 900,
+        "dim_hotspot": lambda v: vt(v) == "actionButton" and pos(v)["width"] >= 900,
+        "sheet": lambda v: vt(v) == "textbox" and pos(v)["x"] == 980 and pos(v)["height"] >= 700,
+        "x_look": lambda v: vt(v) == "textbox" and pos(v)["x"] >= 1200 and pos(v)["y"] < 60,
+        "x_hotspot": lambda v: vt(v) == "actionButton" and pos(v)["x"] >= 1200 and pos(v)["y"] < 60,
+        "reset": lambda v: R.link_of(v).get("type") == "ClearAllSlicers",
+        "close_look": lambda v: vt(v) == "textbox" and pos(v)["y"] >= 600 and pos(v)["height"] < 100,
+        "close_hotspot": lambda v: (R.link_of(v).get("type") == "Bookmark" and pos(v)["y"] >= 600
+                                    and pos(v)["height"] < 100),
+    }
+    out = {}
+    for role, test in roles.items():
+        found = [v for v in panel if test(v)]
+        if len(found) != 1:
+            sys.exit(f"Characteristics, More filters panel: {len(found)} visuals for {role} (one expected)")
+        out[role] = found[0]
+    out["slicer"] = min((v for v in panel if is_slicer(v)), key=lambda v: v["position"]["y"])
+    out["bookmark"] = opened
+    more = [v for v in visuals(defs, pid) if R.link_of(v).get("bookmark") == opened["name"]
+            and 70 <= v["position"]["y"] < 140]
+    if len(more) != 1:
+        sys.exit(f"Characteristics: {len(more)} More filters buttons (one expected)")
+    out["more"] = more[0]
+    return out
 
 
 def home_visuals(t, page):
@@ -306,16 +423,18 @@ def home_visuals(t, page):
         columns(t["bar"], vco, cards["h02"], [("Char Pass %", "OK %", BLUE), ("Char Fail %", "NOK %", ORANGE)],
                 "Conformity rate per coquille", "Share of measured values OK and NOK", legend=True, stacked=True),
     ]
-    cells = DR.ts_h03_cells()
+    cells = DR.ts_h03_cells()  # the fourth, Distinct parts, is a static preview drawn in the page background
     for key, measure, display in (("mean", "TS Coquille Mean", "Mean"), ("sigma", "TS Coquille Sigma", "StDev"),
                                   ("count", "TS Values", "Measurements")):
         x, y, w, h = cells[key]
+        if key != "count":
+            out.append(hint(t["bar"]["$schema"], (x + 6, y + 22, w - 12, h - 30)))
         out.append(columns(t["bar"], vco, (x, y + 16, w, h - 18), [(measure, display, BLUE)]))
-    return out + [run_card(t["refresh"], page)]
+    return out
 
 
 def summary_visuals(t, page):
-    return [matrix(t["table"]), run_card(t["refresh"], page)]
+    return [matrix(t["table"])]
 
 
 def new_page(like, pid, title, item):
@@ -330,9 +449,33 @@ def new_page(like, pid, title, item):
     return page
 
 
+def remove_trial_pages(defs, keys):
+    """A report that has the trial pages already: their visuals, page definitions and bookmarks are removed (the
+    pages are built again with the same ids); returns the names of their old page backgrounds."""
+    old = []
+    for key in TS_KEYS:
+        pid = keys.get(key)
+        if not pid:
+            continue
+        background = defs[f"pages/{pid}/page.json"].get("objects", {}).get("background", [{}])[0]
+        url = background.get("properties", {}).get("image", {}).get("image", {}).get("url", {})
+        item = url.get("expr", {}).get("ResourcePackageItem", {}).get("ItemName")
+        if item:
+            old.append(item)
+        for b in bookmarks_of(defs, pid):
+            del defs[f"bookmarks/{b['name']}.bookmark.json"]
+            items = defs["bookmarks/bookmarks.json"]["items"]
+            items[:] = [i for i in items if i.get("name") != b["name"]]
+        for k in [k for k in defs if k.startswith(f"pages/{pid}/")]:
+            del defs[k]
+    if old:
+        print(f"trial pages of the report removed, built again with the same ids (old backgrounds: {', '.join(old)})")
+    return old
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("pbix", help="V22 .pbix saved by Power BI Desktop (PBIR format)")
+    ap.add_argument("pbix", help=".pbix saved by Power BI Desktop (PBIR format), V22 or later")
     ap.add_argument("settings", nargs="?", default=str(HERE.parent / "v2" / "databricks.local.json"))
     ap.add_argument("--range", nargs=2, metavar=("START", "END"), help="RangeStart RangeEnd, as YYYY-MM-DD")
     args = ap.parse_args()
@@ -346,28 +489,37 @@ def main():
         if title not in PF.TITLES:
             sys.exit(f"unexpected page '{title}'")
         keys[PF.TITLES[title]] = pid
-    if any(k in keys for k in TS_KEYS):
-        sys.exit("this report already has the trial synthesis pages")
+    old = remove_trial_pages(defs, keys)  # V23 to V27: built again, same page ids
 
     t = templates(defs, keys)
-    page_ids = dict(keys, **{k: secrets.token_hex(10) for k in TS_KEYS})
+    page_ids = dict(keys, **{k: keys.get(k) or secrets.token_hex(10) for k in TS_KEYS})
+    marks = defs["bookmarks/bookmarks.json"]["items"]
     images = {}
     for key in TS_KEYS:
-        pid = page_ids[key]
+        pid, title = page_ids[key], D.PAGES[key]["title"]
         item = f"PlantVMRelief{PF.BG_NAMES[key]}{secrets.token_hex(6)}.png"
         images[item] = (HERE / "out" / f"bg_r_{key}.png").read_bytes()
-        defs[f"pages/{pid}/page.json"] = new_page(defs[f"pages/{keys['chars']}/page.json"], pid,
-                                                  D.PAGES[key]["title"], item)
-        made = (home_visuals(t, key) if key == "ts_home" else summary_visuals(t, key)) + slicers(t["slicer"]) \
-            + rail(t, page_ids, key)
+        defs[f"pages/{pid}/page.json"] = new_page(defs[f"pages/{keys['chars']}/page.json"], pid, title, item)
+        copies, button, panel, bookmarks = more_filters(t, pid, title)
+        side = rail(t, page_ids, key)
+        clear = [v for v in side if R.link_of(v).get("type") == "ClearAllSlicers"]
+        content = home_visuals(t, key) if key == "ts_home" else summary_visuals(t, key)
+        # z: the copies of the panel filters at the bottom; the panel over the page; Clear filters over the panel
+        made = copies + content + slicers(t["slicer"]) + [v for v in side if v not in clear] + [button] + panel + clear
         for z, v in enumerate(made, 1):
             v["position"]["z"] = v["position"]["tabOrder"] = z * 1000
             defs[f"pages/{pid}/visuals/{v['name']}/visual.json"] = v
-        meta["pageOrder"].append(pid)
-        print(f"{D.PAGES[key]['title']}: {len(made)} visuals ("
-              + ", ".join(sorted({v['visual']['visualType'] for v in made})) + ")")
+        for b in bookmarks:
+            defs[f"bookmarks/{b['name']}.bookmark.json"] = b
+            marks.append({"name": b["name"]})
+        if pid not in meta["pageOrder"]:
+            meta["pageOrder"].append(pid)
+        print(f"{title}: {len(made)} visuals ("
+              + ", ".join(sorted({v['visual']['visualType'] for v in made})) + "); More filters: "
+              + ", ".join(fm.SELECTION[f"'{T}'[{f}]"] for f, _ in D.TS_PANEL) + f", Other Filters {fm.TRIAL_SET}")
     for package in defs["report.json"]["resourcePackages"]:
         if package["name"] == "RegisteredResources":
+            package["items"] = [i for i in package["items"] if i["name"] not in old]
             package["items"] += [{"name": n, "path": n, "type": "Image"} for n in images]
 
     problems = A.checks(defs, meta["pageOrder"])
@@ -384,7 +536,7 @@ def main():
     model_json = bt.model_schema(pm.write_model(work, settings), work / "DataModelSchema.json")
     pkg.check_fields(defs, model_json)
     dst = HERE / "out" / f"{OUT_NAME}.pbit"
-    pkg.write_template(zin, defs, images, [], dst, work / "DataModelSchema.json", bt.diagram_layout(model_json))
+    pkg.write_template(zin, defs, images, old, dst, work / "DataModelSchema.json", bt.diagram_layout(model_json))
     print(f"written {dst} ({dst.stat().st_size:,} bytes), range {settings['range_start']} .. {settings['range_end']}")
 
 

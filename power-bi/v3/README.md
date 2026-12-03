@@ -425,6 +425,32 @@ Le modèle reçoit la table `Trial Breakdown` (`field_parameter_tmdl` dans `v2/b
 `tools/tmdl2json` relit maintenant le modèle en mode Power BI, à cause des propriétés propres aux paramètres de champ.
 La sortie est `out/Plant visual management dashboard V27.pbit`.
 
+## V28 : Trial synthesis, More filters comme les autres pages, sans « All runs », aperçu des parts distinctes
+
+Retour client du 03/12/2026, sur le `.pbix` V27.
+- **More filters** sur les deux pages Trial synthesis, comme sur les autres pages :
+  - la barre garde Inspection plan, Test name, Characteristic et Run # ; KPC label, Key field et Trial type passent
+    dans le panneau ;
+  - le panneau a le même fonctionnement que les autres : le rappel « Selected: … » sous chaque filtre, le récapitulatif
+    des autres filtres (nommés comme dans la barre des pages Trial synthesis : Inspection plan, Test name,
+    Characteristic, Run #, Period), Reset, Close et deux signets par page ;
+  - le bouton prend le contour orange quand un filtre du panneau a une sélection ;
+  - Clear filters vide aussi les filtres du panneau (copies visibles de 4 px, comme en V20).
+  - Trial type : le filtre de page (Trial et Development) rend `ISFILTERED` toujours vrai, donc une sélection est un
+    type laissé de côté (`filters_model.chosen`).
+- **Visuel « All runs » retiré** : la carte du run en haut à droite des deux pages, et sa pastille dans le fond.
+- **Part traceability per coquille** :
+  - Distinct parts est une image statique d'aperçu, dessinée dans le fond de page : colonnes d'exemple pâles,
+    sans chiffres, marquées « Preview », en attendant `part_traceability` dans la data product ;
+  - Mean et StDev gardent leurs graphiques, qui ont des données dès qu'une seule caractéristique est choisie ; tant
+    qu'ils sont vides, une ligne de texte demande de choisir un inspection plan, un test name et une
+    caractéristique (mesure `TS Coquille Hint`).
+
+`add_trial_pages.py` prend maintenant un `.pbix` V22 ou plus récent. Si le rapport a déjà les pages Trial synthesis,
+elles sont reconstruites avec les mêmes identifiants. Le modèle reçoit les mesures du panneau (jeu 5 de
+`filters_model.PANELS`) et la table `Filter List` reçoit les lignes Inspection plan, Test name et Run #. La sortie est
+`out/Plant visual management dashboard V28.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -540,8 +566,9 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_filter_recap.py "<V21.pbix>" --range 2026-11-01 2026-12-01
     ```
 
-18. Pages Trial synthesis (V23 à V27 ; environnements et champs de la data product : `ENVIRONMENTS` dans
-    `v2/build_template.py`), sur le `.pbix` V22, après le rendu de leurs fonds :
+18. Pages Trial synthesis (V23 à V28 ; environnements et champs de la data product : `ENVIRONMENTS` dans
+    `v2/build_template.py`), sur le `.pbix` V22 ou plus récent (V28 : sur le `.pbix` V27), après le rendu de leurs
+    fonds :
     ```bash
     python -c "import design_r as R; [open(f'out/bg_r_{p}.html','w').write(R.render_html(p)) for p in R.TS_PAGES]"
     ```
@@ -549,7 +576,7 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     node tools/render_backgrounds.js out/bg_r_ts_home.html out/bg_r_ts_home.png out/bg_r_ts_summary.html out/bg_r_ts_summary.png
     ```
     ```bash
-    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_trial_pages.py "<V22.pbix>" --range 2026-11-01 2026-12-01
+    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_trial_pages.py "<V27.pbix>" --range 2026-11-01 2026-12-01
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI

@@ -96,11 +96,11 @@ OV_TABLE = (X0 + _LEFT_W + GAP, _ROW2 + 150 + GAP, _RIGHT_W, CONTENT_Y1 - (_ROW2
 TOGGLE = (49.5, 24.7, 2, 106.7, 13.4)  # width, height, gap, from the right edge of the table, from its top
 
 
-# Trial synthesis pages (spec TS P1 Home, TS P2 Summary): own rail section, header cards, seven filter wells.
+# Trial synthesis pages (spec TS P1 Home, TS P2 Summary): own rail section, four filter wells and More filters (V28: as
+# the other pages; the header card of the run was removed at the client's request).
 TS_PAGES = ("ts_home", "ts_summary")
 TS_CAPTION_Y = 116  # "TRIAL SYNTHESIS" in the rail, above its two pages
 TS_NAV = {key: (26, 134 + i * 46, 128, 38) for i, (_, key) in enumerate(D.TS_NAV)}
-CHIP_TS_W, CHIP_TS_H = 176, 36
 TS_GAP = 10
 # Page 1 (client feedback of 02/12/2026): H04 and H05 are one Pass & Fail chart with a Test name / Characteristic
 # switch (field parameter), on the left; the right column gets the room: conformity donut and per coquille on top,
@@ -147,29 +147,17 @@ def ts_h03_cells():
 
 
 def ts_slots():
-    """x / width of the seven filter wells of the trial synthesis pages (no More filters)."""
+    """x / width of the filter wells of the trial synthesis pages, then of More filters (as slicer_slots)."""
     items = D.TS_SLICERS
-    free = X1 - X0 - TS_GAP * (len(items) - 1)
+    free = X1 - X0 - TS_GAP * len(items) - MORE_W
     total = sum(w for _, _, w in items)
     out, x = [], X0
     for _, _, w in items:
         width = round(free * w / total, 1)
         out.append((round(x, 1), width))
         x += width + TS_GAP
+    out.append((round(X1 - MORE_W, 1), MORE_W))
     return out
-
-
-def ts_chips(page):
-    """Header card of the specification kept: Run Number (Project and Version are out of scope), right-aligned."""
-    items = [("run", "Run")]
-    x = X1 - len(items) * CHIP_TS_W - (len(items) - 1) * TS_GAP
-    return {key: (label, (x + i * (CHIP_TS_W + TS_GAP), 22, CHIP_TS_W, CHIP_TS_H)) for i, (key, label) in enumerate(items)}
-
-
-def ts_chip_value_rect(page, key):
-    """The card visual inside a header chip (value right of the name)."""
-    _, (x, y, w, h) = ts_chips(page)[key]
-    return (x + 62, y + 3, w - 70, h - 6)
 
 
 def kpi_value_rect(key):
@@ -307,18 +295,16 @@ body {{ position: relative; font-family: Inter, "Segoe UI", sans-serif; color: {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 0 0 1px rgba(255,255,255,.18), 0 10px 18px -8px rgba(0,0,0,.45); }}
 .cap {{ position: absolute; font-size: 7.6px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase;
         color: rgba(255,255,255,.55); }}
-.well.chip-ts {{ display: flex; align-items: center; }}
-.well.chip-ts b {{ position: static; margin-left: 13px; width: 49px; flex: none; }}
 .todo {{ font-size: 10px; font-style: italic; color: {MUTED2}; white-space: nowrap; }}
-.well > .todo {{ position: absolute; left: 13px; top: 21px; }}
-.well.chip-ts > .todo {{ position: static; }}
 .h03 {{ position: absolute; font: 600 12px Inter, "Segoe UI", sans-serif; color: {NAVY}; }}
 .h03 span {{ display: block; margin-top: 3px; font: 400 9px Inter, sans-serif; color: {MUTED2}; }}
 .cell {{ position: absolute; border-radius: 12px; corner-shape: squircle; background: #F5F7FB;
          box-shadow: inset 0 1px 2px rgba(16,40,80,.08); }}
 .cell b {{ position: absolute; left: 10px; top: 6px; font-size: 7.6px; font-weight: 600; letter-spacing: .11em;
            text-transform: uppercase; color: {MUTED2}; }}
-.cell .todo {{ position: absolute; left: 10px; right: 10px; top: 42%; white-space: normal; text-align: center; }}
+.cell .pill {{ position: absolute; right: 9px; top: 6px; padding: 2px 7px; border-radius: 8px; font: 600 7px Inter, sans-serif;
+              font-style: normal; letter-spacing: .12em; text-transform: uppercase; color: #B85410; background: #FCEBDD; }}
+.cell .note {{ position: absolute; left: 10px; top: 20px; font-size: 8.5px; font-style: italic; color: {MUTED2}; }}
 .cta {{ position: absolute; border-radius: 28px; corner-shape: squircle; overflow: hidden; color: #fff;
   background: linear-gradient(180deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,0) 42%),
   linear-gradient(120deg, #0E3472 0%, #1A4C96 100%);
@@ -377,29 +363,39 @@ def overview_artwork():
     return out
 
 
-def ts_header_html(page):
-    """Header card: Run shows the run chosen (a card visual on it)."""
-    out = ""
-    for key, (label, (x, y, w, h)) in ts_chips(page).items():
-        out += (f'<div class="well chip-ts" style="left:{x}px;top:{y}px;width:{w}px;height:{h}px;border-radius:13px">'
-                f'<b>{html.escape(label)}</b></div>')
-    return out
+def ts_wells_html(page):
+    """The four filter wells and More filters (its panel: KPC label, Key field, Trial type), as the other pages."""
+    slots = ts_slots()
+    out = "".join(f'<div class="well" style="left:{x}px;top:{FILTER_Y}px;width:{w}px;height:{FILTER_H}px">'
+                  f'<b>{html.escape(label)}</b></div>' for (x, w), (_, label, _) in zip(slots, D.TS_SLICERS))
+    mx, mw = slots[-1]
+    return out + (f'<div class="raised" style="left:{mx}px;top:{FILTER_Y}px;width:{mw}px;height:{FILTER_H}px">'
+                  f'{D.icon("clear", 14, NAVY, 1.7)}<span>More filters</span><i>{D.PAGES[page]["more_count"]}</i></div>')
 
 
-def ts_wells_html():
-    out = ""
-    import ts_model  # Key Field: a slicer once the data product has the field, else "awaiting data"
-    for (x, w), (field, label, _) in zip(ts_slots(), D.TS_SLICERS):
-        todo = ('<span class="todo">awaiting data</span>'
-                if field == "Key Field" and not ts_model.ready("key_field") else "")
-        out += (f'<div class="well" style="left:{x}px;top:{FILTER_Y}px;width:{w}px;height:{FILTER_H}px">'
-                f'<b>{html.escape(label)}</b>{todo}</div>')
-    return out
+def ts_parts_preview(cw, ch):
+    """Static image of the Distinct parts chart (client request of 03/12/2026: static images for the visuals without
+    data): sample columns per coquille, pale, no figures, marked PREVIEW, until part_traceability is in the data
+    product. It takes the place of the chart, under the name of the cell."""
+    heights = [0.62, 0.84, 0.5, 0.74, 0.58, 0.68]
+    left, right, top, base = 18, cw - 18, 38, ch - 17
+    slot = (right - left) / len(heights)
+    bar = slot * 0.56
+    marks = ""
+    for i, k in enumerate(heights):
+        x, hgt = left + i * slot + (slot - bar) / 2, (base - top) * k
+        marks += (f'<rect x="{x:.1f}" y="{base - hgt:.1f}" width="{bar:.1f}" height="{hgt:.1f}" rx="2" fill="{BLUE}" '
+                  f'fill-opacity=".34"/><text x="{x + bar / 2:.1f}" y="{base + 11}" text-anchor="middle" '
+                  f'font-size="8.5" fill="{MUTED2}">{i + 1}</text>')
+    marks += f'<line x1="{left - 4}" x2="{right + 4}" y1="{base + .5}" y2="{base + .5}" stroke="#D5DCE6"/>'
+    return (f'<svg class="abs" style="left:0;top:0" width="{cw}" height="{ch}">{marks}</svg>'
+            '<em class="pill">Preview</em>'
+            '<span class="note">Sample image · part_traceability is not in the data product yet</span>')
 
 
 def ts_home_artwork():
-    """Pass & Fail: title, subtitle and the track of its switch. H03: title, subtitle and the four cells (the fourth
-    awaits part_traceability)."""
+    """Pass & Fail: title, subtitle and the track of its switch. H03: title, subtitle and the four cells (the fourth:
+    a static preview until part_traceability is in the data product)."""
     px, py, pw, ph = TS_HOME_CARDS["pf"]
     tx, ty, tw, th = ts_switch_rect()
     out = (f'<div class="h03" style="left:{px + 18}px;top:{py + 13}px">Pass &amp; Fail'
@@ -412,9 +408,9 @@ def ts_home_artwork():
     cells = ts_h03_cells()
     for key, label in TS_H03_ITEMS:
         cx, cy, cw, ch = cells[key]
-        todo = '<span class="todo">awaiting part_traceability in the data product</span>' if key == "parts" else ""
+        inside = ts_parts_preview(cw, ch) if key == "parts" else ""
         out += (f'<div class="cell" style="left:{cx}px;top:{cy}px;width:{cw}px;height:{ch}px">'
-                f'<b>{html.escape(label)}</b>{todo}</div>')
+                f'{inside}<b>{html.escape(label)}</b></div>')
     return out
 
 
@@ -432,14 +428,12 @@ def page_html(page):
         title_x = bx + bw + 14
     header += (f'<div class="t1" style="left:{title_x}px">{html.escape(spec.get("header", spec["title"]))}</div>'
                f'<div class="q" style="left:{title_x + 2}px">{html.escape(spec["question"])}</div>')
-    if page in TS_PAGES:
-        header += ts_header_html(page)
     if page in D.PERIOD_PAGES:
         px, py, pw, ph = PERIOD
         header += f'<div class="well" style="left:{px}px;top:{py}px;width:{pw}px;height:{ph}px"></div>'
     boxes = ""
     if page in TS_PAGES:
-        boxes += ts_wells_html()
+        boxes += ts_wells_html(page)
     elif spec["slicers"]:
         slots = slicer_slots(page)
         for (x, w), (_, label, _) in zip(slots, spec["slicers"]):

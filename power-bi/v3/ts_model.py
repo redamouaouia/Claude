@@ -23,6 +23,7 @@ SUMMARY = "Trial synthesis\\Summary"
 CHAR = f"{Q}[Characteristic]"
 BLUE, AMBER, RED, TEXT = "#2F6EBA", "#B7791F", "#C00000", "#1B2A41"
 TO_COME = "–"  # data not in the data product yet
+COQUILLE_HINT = "Choose one inspection plan, test name and characteristic to see this chart"
 
 
 def m(name, expr, fmt, folder, desc):
@@ -108,11 +109,11 @@ HOME = [  # page 1
       "NOK share of the Pass & Fail chart: tests (status) by test name, measured values by characteristic."),
     m("TS Assessed", by_breakdown("[Inspections Assessed]", "[Char Evaluated]"), "#,0", FOLDER,
       "Tests assessed (by test name) or values evaluated (by characteristic): tooltip of the Pass & Fail chart."),
-    m("TS Run Label",
-      f"VAR _n = DISTINCTCOUNT({Q}[Run Number])\nRETURN\n\tSWITCH(\n\t\tTRUE(),\n"
-      f"\t\tNOT ISFILTERED({Q}[Run Number]), \"All runs\",\n\t\t_n = 1, SELECTEDVALUE({Q}[Run Number]),\n"
-      f"\t\t_n = 0, \"{TO_COME}\",\n\t\tFORMAT(_n, \"0\") & \" runs\"\n\t)",
-      None, FOLDER, "The run chosen in the Run # filter (header card), or All runs, or the number of runs."),
+    m("TS Coquille Hint",
+      f'IF([TS One Characteristic] = 1, "", "{COQUILLE_HINT}")', None, FOLDER,
+      "Text in the Mean and StDev cells of H03 while they are empty: they need one characteristic; empty text "
+      "otherwise, as the reminders of More filters (V28; the header card of the run was removed at the client's "
+      "request)."),
 ]
 
 
