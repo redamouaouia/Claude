@@ -451,6 +451,36 @@ elles sont reconstruites avec les mêmes identifiants. Le modèle reçoit les me
 `filters_model.PANELS`) et la table `Filter List` reçoit les lignes Inspection plan, Test name et Run #. La sortie est
 `out/Plant visual management dashboard V28.pbit`.
 
+## V29 : Trial synthesis – Home, Mean et StDev par coquille toujours remplis
+
+Retour client du 03/12/2026, sur le `.pbix` V28 : les graphiques Mean et StDev de « Part traceability per coquille »
+étaient vides.
+- **Cause** : ils ne calculaient qu'avec une seule caractéristique dans la sélection (inspection plan, test et
+  caractéristique uniques), pour ne pas faire la moyenne de valeurs d'unités différentes. Sans sélection, ou avec un
+  nom de caractéristique partagé par plusieurs inspection plans ou tests, ils restaient vides. Même les trois filtres
+  choisis ne suffisaient pas toujours : Test name est le nom du test, et un même nom peut couvrir deux codes de test.
+- **Correction** : Mean, StDev et Measurements montrent toujours une caractéristique : celle de la sélection si elle est
+  seule, sinon celle qui a le plus de valeurs dans la sélection (à égalité : inspection plan, test puis
+  caractéristique, dans l'ordre alphabétique). Elle est choisie sur toutes les coquilles, donc chaque colonne parle de
+  la même caractéristique.
+- **Ligne sous le titre** (mesure `TS Coquille Subject`, nouveau visuel carte) : caractéristique · test name ·
+  inspection plan, précédée de « Most measured of N: » quand la sélection en contient plusieurs. Une carte, et pas un
+  bouton, parce qu'une carte suit les clics dans les autres graphiques.
+- **Clic dans Pass & Fail** : il filtre les trois graphiques (au lieu de les surligner, ce qui aurait superposé la
+  moyenne d'une autre caractéristique). Cliquer une caractéristique dans Pass & Fail l'affiche donc dans H03.
+- **StDev de H03** : écart type des valeurs mesurées (`STDEV.S`, texte de la feuille TS P1), vide avec moins de deux
+  valeurs. Le sigma R̄/1,128 reste celui de la matrice Summary (feuille TS P2) : par coquille, ses étendues mobiles
+  passaient d'une coquille à l'autre.
+- **Measurements** : le nombre de valeurs de la même caractéristique, pour lire Mean et StDev avec leur effectif.
+- Retirés : la ligne « Choose one inspection plan… » (mesure `TS Coquille Hint`), le sous-titre fixe du fond et la
+  mesure `TS One Characteristic`. `TS Coquille Sigma` devient `TS Coquille StDev` ; nouvelle mesure
+  `TS Coquille Values`.
+- **Matrice de Summary** : sa mise en page enregistrée dans le `.pbix` (niveaux dépliés, largeurs de colonnes, largeur
+  automatique) est gardée quand la page est reconstruite (`add_trial_pages.keep_layout`) ; le V28 du client les avait
+  modifiées.
+
+La sortie est `out/Plant visual management dashboard V29.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -566,8 +596,8 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_filter_recap.py "<V21.pbix>" --range 2026-11-01 2026-12-01
     ```
 
-18. Pages Trial synthesis (V23 à V28 ; environnements et champs de la data product : `ENVIRONMENTS` dans
-    `v2/build_template.py`), sur le `.pbix` V22 ou plus récent (V28 : sur le `.pbix` V27), après le rendu de leurs
+18. Pages Trial synthesis (V23 à V29 ; environnements et champs de la data product : `ENVIRONMENTS` dans
+    `v2/build_template.py`), sur le `.pbix` V22 ou plus récent (V29 : sur le `.pbix` V28), après le rendu de leurs
     fonds :
     ```bash
     python -c "import design_r as R; [open(f'out/bg_r_{p}.html','w').write(R.render_html(p)) for p in R.TS_PAGES]"
@@ -576,7 +606,7 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     node tools/render_backgrounds.js out/bg_r_ts_home.html out/bg_r_ts_home.png out/bg_r_ts_summary.html out/bg_r_ts_summary.png
     ```
     ```bash
-    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_trial_pages.py "<V27.pbix>" --range 2026-11-01 2026-12-01
+    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_trial_pages.py "<V28.pbix>" --range 2026-11-01 2026-12-01
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI

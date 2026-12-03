@@ -6,8 +6,11 @@ Decisions taken from the text of the specification:
 - Cp = (USL - LSL) / 6 sigma, Cpk = min(USL - mean, mean - LSL) / 3 sigma, one-sided with a single limit (the text
   names the columns Cm / Cmk but gives these formulas only);
 - capability colours: 1.67 and more, from 1.33 to 1.66, below 1.33 (report colours: blue, amber, red);
-- mean and sigma of the population per coquille (H03) only for one characteristic at a time: a mean of several
-  characteristics mixes their units (validation rule of the specification: no misleading figure);
+- population per coquille (H03): mean, standard deviation and number of values of one characteristic at a time, as a
+  mean of several characteristics mixes their units (validation rule of the specification: no misleading figure).
+  V29: the characteristic selected, else the one with the most values in the selection (it was empty without one
+  selected), named above the charts; StDev of H03 = standard deviation of the measured values (STDEV.S, text of
+  sheet TS P1), per coquille: the moving ranges of the sigma run across the coquilles;
 - the Summary matrix shows its statistics on the characteristic rows only (not on the inspection plan and test rows);
 - target value, Key Field and Method come from the data product (nominal_value, kpc_code_raw, statistical_method):
   in the QUAL catalog (domain_qual_qua), empty in PRD that does not have them yet (build_template.ENVIRONMENTS); the
@@ -23,7 +26,6 @@ SUMMARY = "Trial synthesis\\Summary"
 CHAR = f"{Q}[Characteristic]"
 BLUE, AMBER, RED, TEXT = "#2F6EBA", "#B7791F", "#C00000", "#1B2A41"
 TO_COME = "–"  # data not in the data product yet
-COQUILLE_HINT = "Choose one inspection plan, test name and characteristic to see this chart"
 
 
 def m(name, expr, fmt, folder, desc):
@@ -95,25 +97,48 @@ def by_breakdown(test, char):
             f"\tIF(_by = 1, {char}, {test})")
 
 
+# Page 1, H03 (population per coquille), V29: one characteristic (inspection plan, test, characteristic), the one
+# selected, else the one with the most values in the selection; chosen over all the coquilles, so that each column of
+# the charts shows the same characteristic (and a click on a coquille does not change it).
+COQUILLE = f"{Q}[Coquille]"
+PICK = (f"VAR _chars =\n\tCALCULATETABLE(\n\t\tSUMMARIZE({Q}, {Q}[Part], {Q}[Test], {CHAR}),\n"
+        f"\t\tREMOVEFILTERS({COQUILLE}),\n\t\tNOT ISBLANK({Q}[TS Value])\n\t)\n"
+        f"VAR _pick =\n\tTOPN(\n\t\t1,\n\t\t_chars,\n"
+        f"\t\tCALCULATE(COUNT({Q}[TS Value]), REMOVEFILTERS({COQUILLE})), DESC,\n"
+        f"\t\t{Q}[Part], ASC,\n\t\t{Q}[Test], ASC,\n\t\t{CHAR}, ASC\n\t)\n")
+
+
+def on_pick(expr):
+    """expr for the characteristic of H03 (_pick: one row, the ties broken by name)."""
+    return f"{PICK}RETURN\n\tCALCULATE({expr}, _pick)"
+
+
+SUBJECT = (PICK + "VAR _n = COUNTROWS(_chars)\n"
+           f"VAR _char = MAXX(_pick, {CHAR})\n"
+           f"VAR _plan = MAXX(_pick, {Q}[Part])\n"
+           f"VAR _test = CALCULATE(MAX({Q}[Process Name]), _pick, REMOVEFILTERS({COQUILLE}))\n"
+           "VAR _line = _char & IF(_test <> \"\", \" · \" & _test) & \" · \" & _plan\n"
+           "RETURN\n\tSWITCH(\n\t\tTRUE(),\n\t\t_n = 0, \"No measured value in the selection\",\n\t\t_n = 1, _line,\n"
+           "\t\t\"Most measured of \" & FORMAT(_n, \"#,0\") & \": \" & _line\n\t)")
+
 HOME = [  # page 1
-    m("TS One Characteristic",
-      f"INT(HASONEVALUE({Q}[Part]) && HASONEVALUE({Q}[Test]) && HASONEVALUE({CHAR}))", "0", FOLDER,
-      "1 when the selection holds a single characteristic (one inspection plan, test and characteristic)."),
-    m("TS Coquille Mean", "IF([TS One Characteristic] = 1, [TS Mean])", "0.###", FOLDER,
-      "Mean of the measured values, for one characteristic at a time (H03, per coquille)."),
-    m("TS Coquille Sigma", "IF([TS One Characteristic] = 1, [TS Sigma])", "0.###", FOLDER,
-      "Sigma (average moving range / 1.128), for one characteristic at a time (H03, per coquille)."),
+    m("TS Coquille Mean", on_pick("[TS Mean]"), "0.###", FOLDER,
+      "H03, per coquille: mean of the measured values of the characteristic of TS Coquille Subject."),
+    m("TS Coquille StDev", on_pick(f"IF([TS Values] >= 2, STDEV.S({Q}[TS Value]))"), "0.###", FOLDER,
+      "H03, per coquille: standard deviation of the measured values (sample, STDEV.S; text of sheet TS P1) of the "
+      "characteristic of TS Coquille Subject; empty with fewer than two values."),
+    m("TS Coquille Values", on_pick("[TS Values]"), "#,0", FOLDER,
+      "H03, per coquille: number of measured values of the characteristic of TS Coquille Subject."),
+    m("TS Coquille Subject", SUBJECT, None, FOLDER,
+      "Line under the title of H03: the characteristic of its charts (characteristic · test name · inspection plan): "
+      "the one selected, else the one with the most values in the selection (\"Most measured of N\"). V29: the charts "
+      "were empty until one characteristic was selected."),
     m("TS OK %", by_breakdown("[Inspection Pass %]", "[Char Pass %]"), "0.0%", FOLDER,
       "OK share of the Pass & Fail chart: tests (status) by test name, measured values by characteristic."),
     m("TS NOK %", by_breakdown("[Inspection Fail %]", "[Char Fail %]"), "0.0%", FOLDER,
       "NOK share of the Pass & Fail chart: tests (status) by test name, measured values by characteristic."),
     m("TS Assessed", by_breakdown("[Inspections Assessed]", "[Char Evaluated]"), "#,0", FOLDER,
       "Tests assessed (by test name) or values evaluated (by characteristic): tooltip of the Pass & Fail chart."),
-    m("TS Coquille Hint",
-      f'IF([TS One Characteristic] = 1, "", "{COQUILLE_HINT}")', None, FOLDER,
-      "Text in the Mean and StDev cells of H03 while they are empty: they need one characteristic; empty text "
-      "otherwise, as the reminders of More filters (V28; the header card of the run was removed at the client's "
-      "request)."),
 ]
 
 

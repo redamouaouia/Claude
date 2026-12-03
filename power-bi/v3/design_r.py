@@ -130,9 +130,16 @@ def ts_switch_slicer_rect():
 def ts_pf_chart_rect():
     x, y, w, h = TS_HOME_CARDS["pf"]
     return (x, y + TS_PF_HEAD, w, h - TS_PF_HEAD)
-TS_H03_HEAD = 48  # title and subtitle of H03, drawn in the background
+TS_H03_HEAD = 48  # title of H03 (background) and the line under it (card visual, V29)
 TS_H03_ITEMS = [("mean", "Mean"), ("sigma", "StDev"), ("count", "Measurements"), ("parts", "Distinct parts")]
 TS_MATRIX = (X0, CONTENT_Y0, X1 - X0, CONTENT_Y1 - CONTENT_Y0)
+
+
+def ts_subject_rect():
+    """The line under the title of H03 (V29: the characteristic of its charts, a card visual of the report): one line
+    of 10 px text, under the title whether the card centres it in its box or puts it at the top."""
+    x, y, w, h = TS_HOME_CARDS["h03"]
+    return (x + 16, y + 26, w - 32, TS_H03_HEAD - 26)
 
 
 def ts_h03_cells():
@@ -394,8 +401,9 @@ def ts_parts_preview(cw, ch):
 
 
 def ts_home_artwork():
-    """Pass & Fail: title, subtitle and the track of its switch. H03: title, subtitle and the four cells (the fourth:
-    a static preview until part_traceability is in the data product)."""
+    """Pass & Fail: title, subtitle and the track of its switch. H03: title and the four cells (the fourth: a static
+    preview until part_traceability is in the data product); the line under the title is a card visual (V29: the
+    characteristic of the charts, ts_subject_rect)."""
     px, py, pw, ph = TS_HOME_CARDS["pf"]
     tx, ty, tw, th = ts_switch_rect()
     out = (f'<div class="h03" style="left:{px + 18}px;top:{py + 13}px">Pass &amp; Fail'
@@ -403,8 +411,7 @@ def ts_home_artwork():
            f'<div class="well" style="left:{tx}px;top:{ty}px;width:{tw}px;height:{th}px;border-radius:11px;'
            f'box-shadow:inset 0 1px 3px rgba(16,40,80,.14), inset 0 -1px 0 rgba(255,255,255,.95)"></div>')
     x, y, w, h = TS_HOME_CARDS["h03"]
-    out += (f'<div class="h03" style="left:{x + 16}px;top:{y + 11}px">Part traceability per coquille'
-            f'<span>Mean and StDev for one characteristic at a time</span></div>')
+    out += f'<div class="h03" style="left:{x + 16}px;top:{y + 11}px">Part traceability per coquille</div>'
     cells = ts_h03_cells()
     for key, label in TS_H03_ITEMS:
         cx, cy, cw, ch = cells[key]

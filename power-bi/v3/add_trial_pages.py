@@ -1,11 +1,11 @@
-"""Plant visual management dashboard V28: the Trial synthesis pages (functional specification, sheets TS P1 Home and
+"""Plant visual management dashboard V29: the Trial synthesis pages (functional specification, sheets TS P1 Home and
 TS P2 Summary) in the same report, with the Relief design. The home page and the other pages are not changed.
 
 Usage:  python add_trial_pages.py <.pbix saved by Power BI Desktop, V22 or later> [settings.json] [--range START END]
 
 - Two pages: "Trial synthesis – Home" and "Trial synthesis – Summary", on the trial rows only (page filter on
   Trial Type: Trial or Development, from the inspection reason). Their rail has its own section (Home, Summary) and
-  "‹ Home" back to the home page; they are not on the home page yet. A report that has them already (V23 to V27)
+  "‹ Home" back to the home page; they are not on the home page yet. A report that has them already (V23 to V28)
   gets them built again, with the same page ids.
 - Filters of the specification, synced between the two pages only: Inspection plan, Test name, Characteristic and
   Run # in the filter bar; KPC label, Key field and Trial type in More filters, as on the other pages (V28, client
@@ -15,13 +15,15 @@ Usage:  python add_trial_pages.py <.pbix saved by Power BI Desktop, V22 or later
   header card of the run ("All runs") was removed (V28, client feedback).
 - Home: H04 / H05 as one Pass & Fail chart (OK % / NOK %, worst first) with a Test name / Characteristic switch, a
   field parameter (V27); H01 general conformity rate (donut, OK / NOK of the measured values), H02 conformity rate
-  per coquille (stacked to 100 %), H03 population per coquille: mean and StDev (a line of text while they wait for
-  one characteristic), measurements, and distinct parts as a static preview image (in the page background) until
-  part_traceability is in the data product (V28, client feedback).
+  per coquille (stacked to 100 %), H03 population per coquille: mean, StDev and measurements of one characteristic,
+  the one selected, else the most measured of the selection, named under the title (V29: they were empty until one
+  characteristic was selected; a click in Pass & Fail filters them), and distinct parts as a static preview image
+  (in the page background) until part_traceability is in the data product (V28, client feedback).
 - Summary: the capability / statistical matrix, Inspection plan > Test name > Characteristic, columns of the text of
-  the specification (decisions in ts_model.py), exportable.
+  the specification (decisions in ts_model.py), exportable; the layout of the report's matrix (expanded levels,
+  column widths, auto-size, as saved by Desktop) is kept (V29).
 The model gets the trial columns (build_template.py), the measures of ts_model.py and those of the trial panel
-(filters_model.py): the output is a template, out/Plant visual management dashboard V28.pbit (data reloaded on
+(filters_model.py): the output is a template, out/Plant visual management dashboard V29.pbit (data reloaded on
 opening). Page backgrounds: out/bg_r_ts_home.png and out/bg_r_ts_summary.png (render them first: README).
 """
 import argparse
@@ -50,13 +52,12 @@ from update_filters import bookmarks_of, is_slicer, tiny_copy, visuals  # noqa: 
 
 bt = pm.bt
 T = bt.T
-OUT_NAME = "Plant visual management dashboard V28"
+OUT_NAME = "Plant visual management dashboard V29"
 TS_KEYS = ("ts_home", "ts_summary")
 SYNC = "Trial "  # sync groups of the trial filters: shared by the two trial pages only
 TRIAL_TYPES = ("Trial", "Development")
 BLUE, ORANGE, TEXT, NAVY, MUTED2 = "#2F6EBA", "#ED7D31", "#1B2A41", "#0B2A5B", "#7A889C"
 HEADER_BLUE = "#1F4E79"  # header of the matrix (text of the specification)
-CELL = "#F5F7FB"  # the cells of H03 (design_r .cell)
 PANEL_X, PANEL_W, PANEL_TOP = 996, 268, 92  # More filters panel: as on the other pages
 ALL_POINTS = {"data": [{"dataViewWildcard": {"matchingOption": 1}}]}
 
@@ -205,20 +206,30 @@ def rail(src, page_ids, key):
     return out
 
 
-def hint(schema, rect):
-    """Under the Mean and StDev charts of H03 (transparent, above it: they keep the clicks): a line of text while
-    they are empty, as they need one characteristic (measure TS Coquille Hint). A button shows a measure; its fill and
-    its 1 px border in the colour of the cell (add_selection_reminders.reminder)."""
-    x, y, w, h = rect
-    o = R.button_objects(fill=CELL)
-    o["text"] = [SEL({"show": B(True), "text": R.measure_expr("TS Coquille Hint"), "fontColor": C(MUTED2),
-                      "fontSize": N(9), "fontFamily": S("Segoe UI"), "horizontalAlignment": S("center"),
-                      "verticalAlignment": S("middle"), "topMargin": I(0), "bottomMargin": I(0), "leftMargin": I(18),
-                      "rightMargin": I(18)}, R.DEFAULT)]
+def subject(schema):
+    """V29, under the title of H03: the characteristic of its Mean, StDev and Measurements charts, characteristic ·
+    test name · inspection plan (measure TS Coquille Subject: the one selected, else "Most measured of N: ..."). A new
+    card visual as the key figures of the other pages (no tile, value on the left, no label, no padding), not a
+    button: a card follows the clicks in the other charts, as the H03 charts do. One line, cut at its end if too long
+    (the tooltip of the card shows it in full)."""
+    x, y, w, h = DR.ts_subject_rect()
+    clean = copy.deepcopy(R.CARD_CLEAN)
+    clean["cardCalloutArea"][0]["properties"].update(paddingIndividual=B(False), paddingUniform=I(0))
+    o = {"value": [SEL({"show": B(True), "fontColor": C(TEXT), "fontSize": N(7.5), "fontFamily": S("Segoe UI"),
+                        "horizontalAlignment": S("left"), "textWrap": B(False), "showBlankAs": S("")}, R.DEFAULT)],
+         "label": [SEL({"show": B(False)}, R.DEFAULT)],
+         "padding": [SEL({"paddingSelection": S("Custom"), "paddingIndividual": B(False), "paddingUniform": I(0)},
+                         R.DEFAULT)],
+         "layout": [SEL({"paddingIndividual": B(False), "paddingUniform": I(0)}, R.DEFAULT)],
+         **clean}
     return {"$schema": schema, "name": A.new_name(),
             "position": {"x": x, "y": y, "z": 0, "height": h, "width": w, "tabOrder": 0},
-            "visual": {"visualType": "actionButton", "objects": o,
-                       "visualContainerObjects": R.vco_plain({"visualLink": [P(show=B(False))]}),
+            "visual": {"visualType": "cardVisual",
+                       "query": {"queryState": {"Data": {"projections": [
+                           mea("TS Coquille Subject", "Characteristic shown")]}},
+                           "sortDefinition": {"isDefaultSort": True}},
+                       "objects": o,
+                       "visualContainerObjects": R.vco_plain(),
                        "drillFilterOtherVisuals": True}}
 
 
@@ -308,9 +319,39 @@ FONT_RULES = [("Summary Cpk", "Summary Cpk Color"), ("Summary Min", "Summary Min
               ("Summary Max", "Summary Max Color")]
 
 
-def matrix(table_like):
+def fields(query):
+    return [(role, json.dumps(p["field"], sort_keys=True)) for role in ("Rows", "Values")
+            for p in query["queryState"].get(role, {}).get("projections", [])]
+
+
+def saved_matrix(defs, keys):
+    """The matrix of the Summary page as the report has it (saved by Desktop), before the pages are built again: its
+    expanded levels, column widths and auto-size are kept (V29: the client's V28 had them changed)."""
+    pid = keys.get("ts_summary")
+    found = [v for v in visuals(defs, pid) if v["visual"]["visualType"] == "pivotTable"] if pid else []
+    return found[0]["visual"] if len(found) == 1 else None
+
+
+def keep_layout(v, saved):
+    """The layout of the saved matrix on the new one, when both have the same rows and columns."""
+    if not saved or fields(saved["query"]) != fields(v["query"]):
+        return False
+    v["query"] = copy.deepcopy(saved["query"])  # "active" levels: the rows shown
+    if "expansionStates" in saved:
+        v["expansionStates"] = copy.deepcopy(saved["expansionStates"])
+    o, s = v["objects"], saved.get("objects", {})
+    if "columnWidth" in s:
+        o["columnWidth"] = copy.deepcopy(s["columnWidth"])
+    auto = s.get("columnHeaders", [{}])[0].get("properties", {}).get("autoSizeColumnWidth")
+    if auto is not None:
+        o["columnHeaders"][0]["properties"]["autoSizeColumnWidth"] = copy.deepcopy(auto)
+    return True
+
+
+def matrix(table_like, saved=None):
     """S01: expandable matrix Inspection plan > Test name > Characteristic, saved fully expanded (each level open by
-    default), statistics on the characteristic rows only, no subtotals, export from the visual header."""
+    default), statistics on the characteristic rows only, no subtotals, export from the visual header. The layout of
+    the report's matrix is kept (keep_layout)."""
     rows = [col(name, display, active=(i == 0)) for i, (name, display) in enumerate(MATRIX_ROWS)]
     values = [mea(name, title) for name, title, _ in MATRIX_COLUMNS]
     v = A.clone(table_like, *DR.TS_MATRIX, hidden=False)
@@ -345,6 +386,8 @@ def matrix(table_like):
         table_like["visual"]["visualContainerObjects"], "Capability / statistical matrix",
         "One row per characteristic, trial values · Cpk: blue ≥ 1.67, amber 1.33–1.66, red < 1.33 · "
         "MinDist / MaxDist in red outside the tolerance · – : not in the data product yet")
+    if keep_layout(v["visual"], saved):
+        print("Summary matrix: expanded levels, column widths and auto-size of the report kept")
     return v
 
 
@@ -414,27 +457,31 @@ def panel_templates(defs, pid):
 
 
 def home_visuals(t, page):
+    """The visuals of Home, and its interactions: a click in the Pass & Fail chart filters the charts of H03 (the
+    default, a highlight, would draw over each column the mean of another characteristic)."""
     vco = t["bar"]["visual"]["visualContainerObjects"]
     cards = DR.TS_HOME_CARDS
+    pass_fail = pass_fail_chart(t["bar"], vco)
     out = [
-        pass_fail_chart(t["bar"], vco),
+        pass_fail,
         breakdown_switch(t["period"]),
         donut(t["bar"], vco, cards["h01"]),
         columns(t["bar"], vco, cards["h02"], [("Char Pass %", "OK %", BLUE), ("Char Fail %", "NOK %", ORANGE)],
                 "Conformity rate per coquille", "Share of measured values OK and NOK", legend=True, stacked=True),
+        subject(t["bar"]["$schema"]),
     ]
     cells = DR.ts_h03_cells()  # the fourth, Distinct parts, is a static preview drawn in the page background
-    for key, measure, display in (("mean", "TS Coquille Mean", "Mean"), ("sigma", "TS Coquille Sigma", "StDev"),
-                                  ("count", "TS Values", "Measurements")):
+    h03 = []
+    for key, measure, display in (("mean", "TS Coquille Mean", "Mean"), ("sigma", "TS Coquille StDev", "StDev"),
+                                  ("count", "TS Coquille Values", "Measurements")):
         x, y, w, h = cells[key]
-        if key != "count":
-            out.append(hint(t["bar"]["$schema"], (x + 6, y + 22, w - 12, h - 30)))
-        out.append(columns(t["bar"], vco, (x, y + 16, w, h - 18), [(measure, display, BLUE)]))
-    return out
+        h03.append(columns(t["bar"], vco, (x, y + 16, w, h - 18), [(measure, display, BLUE)]))
+    interactions = [{"source": pass_fail["name"], "target": v["name"], "type": "DataFilter"} for v in h03]
+    return out + h03, interactions
 
 
 def summary_visuals(t, page):
-    return [matrix(t["table"])]
+    return [matrix(t["table"], t.get("saved_matrix"))], []
 
 
 def new_page(like, pid, title, item):
@@ -489,9 +536,11 @@ def main():
         if title not in PF.TITLES:
             sys.exit(f"unexpected page '{title}'")
         keys[PF.TITLES[title]] = pid
-    old = remove_trial_pages(defs, keys)  # V23 to V27: built again, same page ids
+    kept = saved_matrix(defs, keys)
+    old = remove_trial_pages(defs, keys)  # V23 to V28: built again, same page ids
 
     t = templates(defs, keys)
+    t["saved_matrix"] = kept
     page_ids = dict(keys, **{k: keys.get(k) or secrets.token_hex(10) for k in TS_KEYS})
     marks = defs["bookmarks/bookmarks.json"]["items"]
     images = {}
@@ -503,7 +552,9 @@ def main():
         copies, button, panel, bookmarks = more_filters(t, pid, title)
         side = rail(t, page_ids, key)
         clear = [v for v in side if R.link_of(v).get("type") == "ClearAllSlicers"]
-        content = home_visuals(t, key) if key == "ts_home" else summary_visuals(t, key)
+        content, interactions = home_visuals(t, key) if key == "ts_home" else summary_visuals(t, key)
+        if interactions:
+            defs[f"pages/{pid}/page.json"]["visualInteractions"] = interactions
         # z: the copies of the panel filters at the bottom; the panel over the page; Clear filters over the panel
         made = copies + content + slicers(t["slicer"]) + [v for v in side if v not in clear] + [button] + panel + clear
         for z, v in enumerate(made, 1):
