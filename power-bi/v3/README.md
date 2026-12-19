@@ -517,6 +517,45 @@ actualisation recharge les 12 mois.
 
 La sortie est `out/Plant visual management dashboard V52.pbit`.
 
+## V53 : courbes à l'heure de QDA, Cpk sans l'étendue d'avant la période
+
+Contrôles sur le fichier de l'utilisateur et l'export QDA du client :
+- sur les données récentes, `posting_date` et `posting_time` de Databricks sont la date et l'heure que montre QDA.
+  `date_time` lu à l'heure de Paris (colonnes `Measured At QDA` et `TS Measured At QDA` des V50 et V51) a une heure
+  de plus. Sur une partie des données anciennes, Databricks a en revanche une heure de retard sur QDA : la requête de
+  contrôle mois par mois est à lancer dans Databricks avant toute correction de ces mois ;
+- QDA calcule sigma avec les étendues mobiles entre valeurs consécutives de la sélection : la première valeur n'en a
+  pas. Le rapport en comptait une de plus par caractéristique, entre la première valeur des dates filtrées et la
+  valeur d'avant.
+
+Changements (`qda_time_and_cpk.py`, sur le `.pbix` V52 enregistré par l'utilisateur) :
+- **Requête** : la valeur d'avant chaque période chargée donne aussi sa date (`cpk_prev_date`), chaque valeur reçoit
+  la date de sa valeur précédente (`prev_date`), et les lignes des sommes Cpk reçoivent `Cpk Start Range` (étendue
+  de la valeur du jour dont la précédente est un jour antérieur) et `Cpk Start Prev Date` (date de cette valeur
+  précédente). `Measured At QDA` et `TS Measured At QDA` sont retirées de la requête et du modèle. Même changement
+  dans la requête de la stratégie d'actualisation incrémentielle.
+- **Mesures** : `[Cpk Value]` et `[Cpk Sigma]` retirent `Cpk Start Range` quand `Cpk Start Prev Date` est avant la
+  première date des données dans les filtres Date et Month (quels que soient les autres filtres). La première valeur
+  de chaque caractéristique n'a alors plus d'étendue, les jours suivants gardent la leur. Le résultat ne dépend plus
+  du découpage des chargements (Desktop ou service). Avec une seule valeur dans la période, il n'y a plus de Cpk,
+  comme dans QDA. Les mesures des courbes oublient les deux colonnes retirées, et `TS Sigma` ordonne les valeurs
+  d'essai par `TS Measured At`.
+- **Rapport** : l'axe (et son tri) de la courbe de Trend Chart revient à `Measured At`, celui de Trend Analyses à
+  `TS Measured At`.
+- **Q&A** : les entités des deux colonnes retirées sont oubliées.
+
+Limites connues : avec un filtre sur une donnée propre à chaque valeur (raison d'inspection, presse), les étendues
+restent celles entre valeurs consécutives de toutes les raisons ; une étendue vers une valeur de plus de 31 jours
+avant le début d'une période chargée reste perdue (V51).
+
+Le script s'arrête au lieu de deviner : ligne de la requête introuvable ou présente plusieurs fois, colonne
+absente, formule DAX qui cite une colonne disparue, ou visuel autre que les deux courbes qui utilise ces colonnes.
+
+Pour publier, remplacer le modèle sémantique, puis actualiser : les colonnes changent, donc la première actualisation
+recharge les 12 mois.
+
+La sortie est `out/Plant visual management dashboard V53.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -649,6 +688,11 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     via Playwright, accès à Google Fonts) :
     ```bash
     python -I cpk_goal_from_method.py "<V51.pbix>" "out/Plant visual management dashboard V52.pbit"
+    ```
+
+20. Heures des courbes et Cpk comme QDA (V53), sur le `.pbix` V52 enregistré (Python avec pbixray, SDK .NET 8) :
+    ```bash
+    python -I qda_time_and_cpk.py "<V52.pbix>" "out/Plant visual management dashboard V53.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
