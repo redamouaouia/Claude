@@ -63,3 +63,5 @@ python build_template.py <un .pbix existant> databricks.local.json
 
 `databricks.local.json` (non versionné) contient l'adresse du warehouse et la période Desktop.
 Le script valide le modèle avec la bibliothèque Microsoft Tabular Object Model (`tools/tmdl2json`, .NET 8).
+`tools/tmdl2json` lit un dossier TMDL ou, depuis la V52, un fichier TMSL `.json` (modèle relu d'un `.pbix` par
+`v3/pbix_model.py`).

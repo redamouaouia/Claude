@@ -1,11 +1,15 @@
-// tmdl2json <tmdl folder> <DataModelSchema output>
-// Parses a TMDL model folder with Microsoft's Tabular Object Model (fails on any TMDL error),
+// tmdl2json <tmdl folder | TMSL .json file> <DataModelSchema output>
+// Parses a TMDL model folder, or a TMSL JSON file in Power BI mode (V52: the model rebuilt from a .pbix by
+// v3/pbix_model.py), with Microsoft's Tabular Object Model (fails on any error),
 // fills the Power BI Desktop model settings, and writes the model as TMSL JSON in UTF-16 LE,
 // which is the format of the DataModelSchema entry inside a .pbit template.
 using System.Text;
 using Microsoft.AnalysisServices.Tabular;
 
-var db = TmdlSerializer.DeserializeDatabaseFromFolder(args[0]);
+var db = Directory.Exists(args[0])
+    ? TmdlSerializer.DeserializeDatabaseFromFolder(args[0])
+    : JsonSerializer.DeserializeDatabase(File.ReadAllText(args[0]), new DeserializeOptions(),
+        Microsoft.AnalysisServices.CompatibilityMode.PowerBI);
 var model = db.Model;
 model.DataAccessOptions = new DataAccessOptions { LegacyRedirects = true, ReturnErrorValuesAsNull = true };
 model.DefaultPowerBIDataSourceVersion = PowerBIDataSourceVersion.PowerBI_V3;

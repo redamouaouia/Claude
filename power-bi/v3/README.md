@@ -481,6 +481,42 @@ Retour client du 03/12/2026, sur le `.pbix` V28 : les graphiques Mean et StDev d
 
 La sortie est `out/Plant visual management dashboard V29.pbit`.
 
+## V52 : objectif de Cpk de chaque caractéristique, depuis sa méthode dans QDA
+
+Retour client (recette) : le seuil du Cpk venait du filtre « Cpk Threshold », alors qu'il doit venir de la méthode de
+la caractéristique dans QDA, qui en donne toujours un. Objectif par défaut convenu : 1,33.
+
+Les scripts des V30 à V51 n'ont jamais été commités et ont été perdus. La V52 part donc du `.pbix` V51 :
+`pbix_model.py` relit son modèle (base `metadata.sqlitedb` de l'entrée `DataModel`, avec pbixray) et le réécrit en
+TMSL, puis `v2/tools/tmdl2json` le vérifie avec le Tabular Object Model et écrit le `DataModelSchema` du `.pbit`. Le
+rapport (PBIR) est repris tel quel, avec seulement les changements ci-dessous (`cpk_goal_from_method.py`).
+- **Requête** : colonne `Cpk Goal` sur les lignes des sommes Cpk. C'est le nombre qui suit « Cpk » dans
+  `statistical_method` (1,5 pour une méthode telle que « Cpk=1.5 min. »), ou 1,33 quand la méthode n'en donne pas
+  (« Standard », méthode vide, et PRD, où le champ n'existe pas encore). Même ajout dans la requête de la stratégie
+  d'actualisation incrémentielle.
+- **Mesures** : `[Cpk Threshold]` est l'objectif de la caractéristique (le plus élevé s'il y en a plusieurs dans le
+  contexte). `Cpk Pass`, `Cpk Fail` et `Cpk Pass %` comparent chaque Cpk à son propre objectif. `Trend Cpk Goal`
+  affiche l'objectif et le statut de la caractéristique choisie. Les compteurs de More filters n'ont plus le filtre.
+- **Retirés** : la table `Cpk Threshold`, ses segments (panneau More filters de Capability, Trend Chart et Measurement
+  details, avec leur bouton de rappel, et copies synchronisées de 4 × 4 px sur les autres pages), la mesure
+  `Selection Cpk Threshold` et leurs entités Q&A. La mesure est aussi retirée des éléments de calcul Day, WTD, MTD et
+  YTD de `Period`, qui listent les mesures que la période ne filtre pas. Le panneau se resserre, et les signets et le
+  diagramme du modèle les oublient.
+- **Textes** : la colonne « Threshold » du tableau de Capability devient « Goal », et les sous-titres des cartes
+  parlent de l'objectif.
+- **Fonds de page** : le badge de « More filters » (nombre de filtres du panneau) fait partie de l'image de fond. Sur
+  les pages qui perdent le filtre, son chiffre est redessiné (Chromium, CSS et polices de `design_r.py`). Le script
+  vérifie d'abord que l'image montre l'ancien nombre et que le dessin lui est identique hors du chiffre.
+
+Le script s'arrête au lieu de deviner : objet du modèle qu'il ne sait pas relire, visuel autre qu'un segment ou un
+bouton qui utilise le seuil, texte introuvable, champ du rapport absent du modèle, ou formule DAX (mesure, élément de
+calcul, table calculée, chaîne de format) qui cite une colonne ou une mesure disparue.
+
+Pour publier, remplacer le modèle sémantique, puis actualiser : `Cpk Goal` est une nouvelle colonne, donc la première
+actualisation recharge les 12 mois.
+
+La sortie est `out/Plant visual management dashboard V52.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -607,6 +643,12 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     ```
     ```bash
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python add_trial_pages.py "<V28.pbix>" --range 2026-11-01 2026-12-01
+    ```
+
+19. Objectif de Cpk depuis la méthode (V52), sur le `.pbix` V51 (Python avec pbixray et Pillow, SDK .NET 8, Chromium
+    via Playwright, accès à Google Fonts) :
+    ```bash
+    python -I cpk_goal_from_method.py "<V51.pbix>" "out/Plant visual management dashboard V52.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
