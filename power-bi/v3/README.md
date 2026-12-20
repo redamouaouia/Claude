@@ -659,6 +659,38 @@ pas.
 
 La sortie est `out/Plant visual management dashboard V56.pbit`.
 
+## V57 : ordre et noms des colonnes des tableaux Trial
+
+Retour client (UAT du lot 2, demande 3 : « Change Column Heading Names » et « Change order of columns to that shown
+below », avec une maquette) : les tableaux de statistiques de Summary Statistics, Trend Analyses et Histogram / Sigma
+Diagram reprennent l'ordre et les noms de colonnes de QDA.
+
+Changements (`trial_table_columns.py`, sur le `.pbix` V56 enregistré par l'utilisateur ou sur le `.pbit` V56) :
+- **Colonnes des trois tableaux**, dans l'ordre de la maquette : KPC, M, Nominal, LSL, USL, MIN, MAX, Mean, StDev,
+  X-3σ, X+3σ, Cp, Cpk, OK count, Key field, Method.
+  - Target value devient Nominal, IT min LSL, IT max USL, MinDist MIN et MaxDist MAX.
+  - Selected KPC et Distinct parts, absents de la maquette, sont retirés des tableaux avec leurs largeurs et leurs
+    formats. Leurs mesures restent dans le modèle.
+  - Les largeurs et les couleurs des autres colonnes ne changent pas.
+- **Sous-titre du tableau de Summary Statistics** : « MIN / MAX in red outside the tolerance ». La note sur « – »
+  disparaît avec Distinct parts, la seule colonne qui l'affichait.
+- **Graphiques au-dessus des tableaux** : les lignes de limites de la courbe de Trend Analyses (légende) et de
+  l'histogramme (étiquettes des lignes) s'appellent LSL et USL, comme les colonnes.
+
+Le modèle et les fonds ne changent pas.
+
+Le script s'arrête au lieu de deviner dans ces cas :
+- page ou visuel absent, ou en double ;
+- colonnes qui ne sont pas celles de la V56 (par exemple, V57 déjà appliquée) ;
+- sous-titre différent de celui de la V56 ;
+- graphique sans ses deux lignes IT min et IT max ;
+- colonne retirée encore citée dans un tableau, ou signet qui contient un des visuels modifiés.
+
+Pour publier, remplacer le modèle sémantique, puis actualiser. La requête, les colonnes et les mesures ne changent
+pas.
+
+La sortie est `out/Plant visual management dashboard V57.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -814,6 +846,12 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     Pillow, SDK .NET 8 avec un `.pbix`, Chromium via Playwright, accès à Google Fonts) :
     ```bash
     python -I trial_overview_layout.py "<V55.pbix>" "out/Plant visual management dashboard V56.pbit"
+    ```
+
+24. Colonnes des tableaux Trial (V57), sur le `.pbix` V56 enregistré ou sur le `.pbit` V56 (Python avec pbixray et
+    Pillow, SDK .NET 8 avec un `.pbix`) :
+    ```bash
+    python -I trial_table_columns.py "<V56.pbix>" "out/Plant visual management dashboard V57.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
