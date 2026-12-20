@@ -556,6 +556,37 @@ recharge les 12 mois.
 
 La sortie est `out/Plant visual management dashboard V53.pbit`.
 
+## V54 : tableau des Cpk du meilleur au pire quand Pass est sélectionné
+
+Retour client : le tableau « Characteristics – Cpk detail » de Capability va du pire au meilleur Cpk. Avec Pass
+sélectionné dans le filtre Status, il doit aller du meilleur au pire.
+
+Un tableau Power BI garde le tri avec lequel il est enregistré : un segment ne peut pas changer son sens. Le tableau
+est donc trié sur une mesure dont l'ordre suit le filtre Status, affichée dans une colonne de rang « # ».
+
+Changements (`cpk_detail_sort.py`, sur le `.pbix` V53 enregistré par l'utilisateur) :
+- **Mesures** :
+  - `[Cpk Detail Best First]` vaut VRAI quand Pass est le seul statut choisi ;
+  - `[Cpk Detail Rank]`, la clé du filtre Top 100 du tableau, vaut moins le Cpk (les plus bas d'abord), ou le Cpk
+    quand Pass est seul (les plus hauts d'abord) ;
+  - `[Cpk Detail Order]` est le rang de la ligne parmi les lignes du tableau (usine, caractéristique, pièce, test) :
+    1 pour le Cpk le plus bas, ou pour le plus haut quand Pass est seul ;
+  - `[Cpk Detail Subtitle]` donne le sous-titre : « The 100 lowest Cpk…, worst first » ou « The 100 highest Cpk…,
+    best first ».
+- **Rapport** : la colonne « # » (`[Cpk Detail Order]`) est ajoutée en premier, et le tableau est trié dessus, du plus
+  petit au plus grand. Sa largeur est prise sur Plant et Goal : le tableau garde sa largeur totale. Le sous-titre
+  vient de `[Cpk Detail Subtitle]`.
+
+Sans statut choisi, avec Fail seul ou avec les deux, le tableau montre les mêmes lignes qu'en V53 : les 100 Cpk les
+plus bas, du pire au meilleur.
+
+Le script s'arrête au lieu de deviner : `[Cpk Detail Rank]` différent de celui de la V53, tableau absent ou qui n'est
+pas trié sur le Cpk, largeurs ou sous-titre inattendus, ou autre visuel qui utilise `[Cpk Detail Rank]`.
+
+Pour publier, remplacer le modèle sémantique, puis actualiser. Ni la requête ni les colonnes ne changent.
+
+La sortie est `out/Plant visual management dashboard V54.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -693,6 +724,12 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
 20. Heures des courbes et Cpk comme QDA (V53), sur le `.pbix` V52 enregistré (Python avec pbixray, SDK .NET 8) :
     ```bash
     python -I qda_time_and_cpk.py "<V52.pbix>" "out/Plant visual management dashboard V53.pbit"
+    ```
+
+21. Tableau des Cpk trié selon le filtre Status (V54), sur le `.pbix` V53 enregistré (Python avec pbixray, SDK
+    .NET 8) :
+    ```bash
+    python -I cpk_detail_sort.py "<V53.pbix>" "out/Plant visual management dashboard V54.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
