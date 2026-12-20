@@ -625,6 +625,40 @@ Pour publier, remplacer le modèle sémantique, puis actualiser. Ni la requête 
 
 La sortie est `out/Plant visual management dashboard V55.pbit`.
 
+## V56 : nouvelle mise en page de Trial Overview
+
+Retour client (UAT du lot 2, ligne 4 : « Change Visual, see Req 2 », avec une maquette) : sur Trial Overview, le
+tableau Pass & Fail ne montrait que 5 lignes. Dans Part traceability per coquille, le client ne garde que le nombre
+de valeurs par coquille.
+
+Changements (`trial_overview_layout.py`, sur le `.pbix` V55 enregistré par l'utilisateur ou sur le `.pbit` V55) :
+- **Pass & Fail** occupe toute la colonne de gauche sous les chiffres clés, de 278 à 706 px au lieu de 484 à 706 px.
+  Son titre et son interrupteur Test name / Characteristic montent en haut de la carte. Le tableau passe de 164 à
+  370 px de haut : environ 13 lignes visibles au lieu de 5.
+- **Conformity rate per coquille** passe dans la colonne de droite, au-dessus de Part traceability per coquille. Il
+  garde sa hauteur (190 px) et passe de 1 078 à 642 px de large.
+- **Part traceability per coquille** ne garde que le graphique Measurements (nombre de valeurs par coquille), sur
+  toute la largeur de la carte, avec l'espacement des colonnes du graphique Conformity.
+  - Les graphiques Mean et StDev par coquille sont retirés de la page, avec leurs interactions avec le tableau.
+  - Leurs mesures restent dans le modèle.
+- **Fond** : la partie sous les chiffres clés est redessinée avec le CSS de `design_r.py`. Le script dessine d'abord
+  la mise en page de la V55 de la même façon et vérifie qu'elle correspond à l'image (écart de 3 au plus sur 255). Il
+  vérifie ensuite que rien n'a changé au-dessus.
+
+Le modèle ne change pas. Avec un `.pbix`, `pbix_model.py` le reconstruit et TOM le vérifie ; avec le `.pbit` V55, il
+est repris tel quel.
+
+Le script s'arrête au lieu de deviner dans ces cas :
+- page Trial Overview absente, ou visuel attendu absent ou en double (par exemple, V56 déjà appliquée) ;
+- visuel qui n'est pas à sa place de la V55 ;
+- graphique retiré encore cité ailleurs dans le rapport ;
+- fond qui ne correspond pas au dessin de la V55, ou changement hors de la partie redessinée.
+
+Pour publier, remplacer le modèle sémantique, puis actualiser. La requête, les colonnes et les mesures ne changent
+pas.
+
+La sortie est `out/Plant visual management dashboard V56.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -774,6 +808,12 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     .NET 8, Chromium via Playwright, accès à Google Fonts) :
     ```bash
     python -I trial_plant_date.py "<V54.pbix>" "out/Plant visual management dashboard V55.pbit"
+    ```
+
+23. Mise en page de Trial Overview (V56), sur le `.pbix` V55 enregistré ou sur le `.pbit` V55 (Python avec pbixray et
+    Pillow, SDK .NET 8 avec un `.pbix`, Chromium via Playwright, accès à Google Fonts) :
+    ```bash
+    python -I trial_overview_layout.py "<V55.pbix>" "out/Plant visual management dashboard V56.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
