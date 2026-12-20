@@ -587,6 +587,44 @@ Pour publier, remplacer le modèle sémantique, puis actualiser. Ni la requête 
 
 La sortie est `out/Plant visual management dashboard V54.pbit`.
 
+## V55 : filtres Plant et Date sur les pages Trial synthesis
+
+Retour client (UAT du lot 2, demandes 2 et 3 : « Add Plant Filter » et « Add date Filter », sur tous les onglets) :
+les pages Trial Overview, Summary Statistics, Trend Analyses et Histogram / Sigma Diagram n'avaient ni filtre
+d'usine ni filtre de dates. La ligne « Selected dates · … » du panneau More filters donnait seulement les dates des
+valeurs trouvées, et elle était lue comme un filtre de dates qu'on ne pouvait pas changer (demande 1).
+
+Changements (`trial_plant_date.py`, sur le `.pbix` V54 enregistré par l'utilisateur) :
+- **Rapport** : la rangée de filtres des quatre pages a six cases, dans l'ordre des pages Series production : Plant,
+  Inspection plan, Test name, Characteristic, Run #, Date, puis More filters. La case Plant commence et la case Date
+  finit aux mêmes endroits que sur les pages Series production.
+  - Les quatre segments existants sont déplacés et rétrécis dans leurs nouvelles cases.
+  - Les segments Plant (liste déroulante) et Date (entre deux dates) reprennent la mise en forme de ceux des pages
+    Series production, sans le filtre de visuel `[In Period]` de Plant.
+  - Ils sont synchronisés entre les quatre pages Trial seulement (groupes « Trial Plant » et « Trial Date »), comme
+    les autres filtres Trial.
+- **Mesure** : `[Other Filters 5]`, le récapitulatif du panneau More filters des pages Trial, liste Plant et Date avec
+  les autres filtres de la rangée, à la place de Period.
+- **Fonds** : la rangée de filtres est redessinée avec le CSS de `design_r.py`, dans la bande des cases seulement.
+  Le script dessine d'abord l'ancienne rangée de la même façon et vérifie qu'elle correspond à l'image (écart de 2
+  au plus sur 255). Il vérifie ensuite que rien n'a changé hors de la bande.
+
+Le panneau More filters, ses signets (ils ne ciblent que le panneau) et le bouton Reset (Clear all slicers) ne
+changent pas. Toutes les mesures des pages Trial suivent les deux nouveaux filtres. Seules les classes de
+l'histogramme (table calculée `TS Gauss Bins`) restent calculées sur toutes les valeurs d'essai de la
+caractéristique, comme avec le filtre Run #.
+
+Le script s'arrête au lieu de deviner dans ces cas :
+- `[Other Filters 5]` différent de celui de la V54 ;
+- pages Trial ou segments absents, ou segments qui ne sont pas à leur place de la V54 ;
+- segments Plant et Date déjà présents ;
+- signet qui touche la rangée de filtres, ou panneau qui ne passe plus au-dessus de la rangée ;
+- fond qui ne correspond pas au dessin de l'ancienne rangée.
+
+Pour publier, remplacer le modèle sémantique, puis actualiser. Ni la requête ni les colonnes ne changent.
+
+La sortie est `out/Plant visual management dashboard V55.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -730,6 +768,12 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     .NET 8) :
     ```bash
     python -I cpk_detail_sort.py "<V53.pbix>" "out/Plant visual management dashboard V54.pbit"
+    ```
+
+22. Filtres Plant et Date des pages Trial (V55), sur le `.pbix` V54 enregistré (Python avec pbixray et Pillow, SDK
+    .NET 8, Chromium via Playwright, accès à Google Fonts) :
+    ```bash
+    python -I trial_plant_date.py "<V54.pbix>" "out/Plant visual management dashboard V55.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
