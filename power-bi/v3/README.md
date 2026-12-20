@@ -691,6 +691,35 @@ pas.
 
 La sortie est `out/Plant visual management dashboard V57.pbit`.
 
+## V58 : écart-type des pages Trial sur toute la caractéristique, pas de courbe de Gauss sans limite
+
+Vérification de la courbe de Gauss contre la spécification (page Capability Gaussian, visuel CA01). Deux écarts
+sont corrigés (`trial_sigma_gauss.py`, sur le `.pbix` V57 enregistré par l'utilisateur ou sur le `.pbit` V57) :
+- **Écart-type** (`[TS Sigma]`) : les étendues mobiles suivent les valeurs de la caractéristique choisie (`TS Key` :
+  usine, plan d'inspection, test name, caractéristique), dans l'ordre de l'heure de mesure. Jusqu'en V57, la série
+  repartait de zéro à chaque numéro de test (`'Quality Tracker'[Test]`). La spécification prend la valeur précédente
+  par date, puis par numéro d'inspection, sans coupure.
+  - Changent sur les trois pages Trial d'analyse : StDev, X-3σ, X+3σ, Cp et Cpk des tableaux, les lignes X-3σ et
+    X+3σ de la courbe de Trend Analyses, la courbe de Gauss et le graphique des plages de sigma.
+  - Rien ne change pour une caractéristique mesurée sous un seul numéro de test.
+- **Courbe de Gauss sans limite** : elle n'est tracée que si la caractéristique a au moins une limite (LSL ou USL).
+  Sans limite, la capabilité ne peut pas être calculée, et la spécification demande un avertissement à la place du
+  graphique (« Chart displayed only when selection is valid for capability calculation »).
+  - Nouvelle mesure `[TS Gauss Shown]`, que les mesures du graphique utilisent à la place de `[TS Gauss Valid]`.
+  - Le message au centre du graphique vide et le sous-titre en donnent la raison.
+  - Avec une seule limite, la courbe reste : la spécification prévoit un Cpk unilatéral.
+
+Le rapport et les fonds ne changent pas.
+
+Le script s'arrête au lieu de deviner dans ces cas :
+- mesure absente, ou formule différente de celle de la V57 (chaque modification doit s'appliquer une seule fois) ;
+- `[TS Gauss Shown]` déjà présente (V58 déjà appliquée) ;
+- formule qui cite une colonne ou une mesure qui n'existe pas.
+
+Pour publier, remplacer le modèle sémantique, puis actualiser. La requête et les colonnes ne changent pas.
+
+La sortie est `out/Plant visual management dashboard V58.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -852,6 +881,12 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     Pillow, SDK .NET 8 avec un `.pbix`) :
     ```bash
     python -I trial_table_columns.py "<V56.pbix>" "out/Plant visual management dashboard V57.pbit"
+    ```
+
+25. Écart-type et courbe de Gauss des pages Trial (V58), sur le `.pbix` V57 enregistré ou sur le `.pbit` V57 (Python
+    avec pbixray et Pillow, SDK .NET 8) :
+    ```bash
+    python -I trial_sigma_gauss.py "<V57.pbix>" "out/Plant visual management dashboard V58.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
