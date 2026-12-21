@@ -720,6 +720,39 @@ Pour publier, remplacer le modèle sémantique, puis actualiser. La requête et 
 
 La sortie est `out/Plant visual management dashboard V58.pbit`.
 
+## V59 : deux décimales partout, libellés du graphique Measurements, nom « QDA Visual Management »
+
+Retour du client (`two_decimals_labels_name.py`, sur le `.pbix` V58 enregistré par l'utilisateur ou sur le `.pbit`
+V58) :
+- **Deux décimales** pour toutes les valeurs qui en ont :
+  - les mesures et les colonnes dont le format montre des décimales passent à `0.00` (`0.00%` pour les
+    pourcentages, `+0.00 pp` pour l'écart à l'objectif, `σ 0.00`). Les comptages, les codes et les dates gardent
+    leur format ;
+  - changent aussi : le format dynamique des quatre barres Pass / Fail (leur étiquette en %), les deux textes DAX qui
+    écrivent des décimales (`[TS Gauss Class]`, `[Home Measured Values]`) et la colonne `Value1` de la requête SQL
+    (la valeur écrite comme dans QDA, avec une virgule), formatée avec deux décimales au lieu de deux à six ;
+  - seul l'affichage change : Cp, Cpk, Pass / Fail et les couleurs utilisent les valeurs exactes. Les étiquettes,
+    les axes et les info-bulles suivent les formats. Une valeur inférieure à 0,005 (un petit écart-type, par
+    exemple) s'affiche donc 0.00, et une limite à trois décimales est arrondie à l'affichage.
+- **Graphique Measurements** (Trial Overview, valeurs par coquille) : titre d'axe X « Coquille number ». La série
+  s'appelle « Count », et sa légende s'affiche en haut à droite, comme celle du graphique Conformity au-dessus. Les
+  propriétés écrites sont vérifiées contre le catalogue des visuels de Microsoft.
+- **Nom du rapport** : le titre de la page Welcome, dessiné dans son fond, devient « QDA Visual Management » (style
+  `.h` de `design_r.py`). Le script dessine d'abord l'ancien titre de la même façon et vérifie qu'il correspond à
+  l'image. Le nom du fichier est celui de la sortie.
+
+Le script s'arrête au lieu de deviner dans ces cas :
+- format que le script ne connaît pas (ni changé, ni gardé) ;
+- requête, mesure ou graphique différents de ceux de la V58 (chaque modification doit s'appliquer une seule fois),
+  ou V59 déjà appliquée ;
+- titre de Welcome différent du dessin de l'ancien titre ;
+- propriété du graphique inconnue du catalogue de Microsoft, ou graphique repris dans un signet.
+
+La requête change (colonne `Value1`) : il faut actualiser après la publication. Publier sous le nouveau nom crée un
+nouveau rapport et un nouveau modèle sémantique dans l'espace de travail.
+
+La sortie est `out/QDA Visual Management V59.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -887,6 +920,11 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     avec pbixray et Pillow, SDK .NET 8) :
     ```bash
     python -I trial_sigma_gauss.py "<V57.pbix>" "out/Plant visual management dashboard V58.pbit"
+    ```
+26. Deux décimales, graphique Measurements et nom du rapport (V59), sur le `.pbix` V58 enregistré ou sur le `.pbit`
+    V58 (Python avec pbixray et Pillow, SDK .NET 8, Chromium, catalogue des visuels Power BI) :
+    ```bash
+    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python -I two_decimals_labels_name.py "<V58.pbix>" "out/QDA Visual Management V59.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
