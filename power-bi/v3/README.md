@@ -790,6 +790,25 @@ première actualisation après la publication recharge les 12 mois.
 
 La sortie est `out/QDA Visual Management V60.pbit`.
 
+## V61 : « Cpk pass % » à 0 % et numéro de ligne du tableau des Cpk
+
+Deux corrections d'affichage de Capability, dans le modèle seulement : les pages ne changent pas
+(`cpk_pass_rank_fix.py`, sur le `.pbix` V60 enregistré par l'utilisateur ou sur le `.pbit` V60).
+- **`[Cpk Pass %]`** (carte « Cpk pass % ») : 0 % quand aucune caractéristique n'atteint son objectif. Le nombre de
+  caractéristiques « Pass » était vide au lieu de 0, et la carte affichait « -- ». La part reste vide quand aucune
+  caractéristique n'a de Cpk, comme `[Cpk Pass]` et `[Cpk Fail]`. `[Cpk Fail %]` donne alors 100 % au lieu de vide.
+- **`[Cpk Detail Order]`** (colonne # du tableau des Cpk, qui est trié sur elle) : le Cpk est arrondi à 6 décimales
+  avant la comparaison des lignes. Chaque ligne est classée en comptant les lignes du tableau dont le Cpk est moins
+  bon. Le Cpk de la ligne et celui de la même ligne dans ce comptage sont calculés deux fois, avec des sommes de
+  nombres décimaux que le moteur peut additionner dans un ordre différent (plusieurs partitions dans le service), et
+  peuvent différer au dernier chiffre. La ligne se comptait alors elle-même, et la seule ligne d'un tableau portait
+  le numéro 2.
+
+Le script s'arrête au lieu de deviner si une des deux mesures n'est pas celle de la V60, ou si la V61 est déjà
+appliquée.
+
+La requête ne change pas. La sortie est `out/QDA Visual Management V61.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -967,6 +986,11 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     enregistré ou sur le `.pbit` V59 (Python avec pbixray, SDK .NET 8, catalogue des visuels Power BI) :
     ```bash
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python -I cpk_not_evaluated.py "<V59.pbix>" "out/QDA Visual Management V60.pbit"
+    ```
+28. « Cpk pass % » à 0 % et numéro de ligne du tableau des Cpk (V61), sur le `.pbix` V60 enregistré ou sur le
+    `.pbit` V60 (Python avec pbixray, SDK .NET 8, catalogue des visuels Power BI) :
+    ```bash
+    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python -I cpk_pass_rank_fix.py "<V60.pbix>" "out/QDA Visual Management V61.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
