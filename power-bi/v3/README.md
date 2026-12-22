@@ -753,6 +753,43 @@ nouveau rapport et un nouveau modèle sémantique dans l'espace de travail.
 
 La sortie est `out/QDA Visual Management V59.pbit`.
 
+## V60 : Cpk avec les valeurs sans statut, date des dernières données, « trial values »
+
+Retours du client (`cpk_not_evaluated.py`, sur le `.pbix` V59 enregistré par l'utilisateur ou sur le `.pbit` V59) :
+- **Cpk comme dans QDA** : la condition du Cpk (`in_cpk`) et la recherche de la valeur précédente pour la première
+  étendue mobile (`prev`) ne demandent plus un statut OK ou KO. Une valeur numérique d'une caractéristique variable
+  avec au moins une limite entre dans le Cpk quel que soit son résultat : Pass, Fail ou Not evaluated, comme dans
+  QDA. `Measured Value` et `Measured At` (Trend Chart) suivent. Les pourcentages Pass / Fail, qui comptent des
+  résultats, ne changent pas, et les pages Trial gardaient déjà ces valeurs.
+- **Date des dernières données** : les cartes d'actualisation affichent la date des dernières données chargées (la
+  dernière `posting_date`, toutes usines), puis l'heure de la dernière actualisation (UTC). Quand le data product
+  s'arrête, cette date s'arrête aussi, alors que l'heure d'actualisation continue d'avancer.
+  - `[Last Refresh]`, sur une ligne (Welcome, et les pages d'accueil Series production et Trial synthesis) :
+    « Data to 14/03/2026, refresh 15/03 06:05 UTC » ;
+  - `[Last Refresh Rail]`, nouvelle mesure, pour la carte des 12 pages avec le menu (102 px de large, deux
+    lignes) : « Data to 14/03/2026, » puis « refresh 15/03 06:05 ». Le fuseau horaire n'y tient pas : il était déjà
+    coupé ;
+  - les cartes du menu passent de 8,5 à 8 pt, et la carte de Welcome passe à 8 pt et 220 px de large (toujours dans
+    sa pastille). Largeurs mesurées avec Selawik, la police libre de Microsoft qui a les mêmes largeurs que Segoe UI
+    (tous les chiffres y ont la même largeur, quelle que soit la date) : 94 et 91 px dans la carte de 102 px du
+    menu, 210 px dans celle de 220 px de Welcome, 224 px (8,5 pt) dans celles de 420 px des pages d'accueil.
+- **« trial values »** dans les sous-titres de Trend Analyses et Histogram / Sigma Diagram, comme sur Summary
+  Statistics : ces pages n'utilisent que les inspections d'essai et de développement.
+
+Le script s'arrête au lieu de deviner dans ces cas :
+- requête, mesure, description ou carte différentes de celles de la V59, ou V60 déjà appliquée ;
+- carte d'actualisation reprise dans un signet, ou propriété inconnue du catalogue de Microsoft.
+
+Test sur un Spark local (ANSI activé, en UTC et à l'heure de Paris), avec des lignes fictives : la requête V60
+donne exactement la requête V59 appliquée aux mêmes lignes dont les statuts autres que OK / KO sont remplacés par
+OK (toutes les colonnes sauf `Characteristic Result`). Le Cpk calculé comme `[Cpk Value]` est celui de QDA sur
+toutes les valeurs, en un ou en deux chargements (actualisation incrémentielle).
+
+La requête change : il faut actualiser après l'ouverture du `.pbit`, puis publier et actualiser dans le service. La
+première actualisation après la publication recharge les 12 mois.
+
+La sortie est `out/QDA Visual Management V60.pbit`.
+
 ## Logo
 
 La pastille en haut du rail contient le symbole OP en blanc, entre deux pointillés de limites (USL / LSL). Le logo
@@ -925,6 +962,11 @@ complet, en blanc, ouvre la ligne au-dessus du titre. Le logo n'est pas stocké 
     V58 (Python avec pbixray et Pillow, SDK .NET 8, Chromium, catalogue des visuels Power BI) :
     ```bash
     PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python -I two_decimals_labels_name.py "<V58.pbix>" "out/QDA Visual Management V59.pbit"
+    ```
+27. Cpk avec les valeurs sans statut, date des dernières données et « trial values » (V60), sur le `.pbix` V59
+    enregistré ou sur le `.pbit` V59 (Python avec pbixray, SDK .NET 8, catalogue des visuels Power BI) :
+    ```bash
+    PBI_VISUAL_SCHEMA_DIR=<node_modules>/@microsoft/powerbi-core-visual-schema/data python -I cpk_not_evaluated.py "<V59.pbix>" "out/QDA Visual Management V60.pbit"
     ```
 
 `restyle.py` vérifie chaque propriété de mise en forme écrite contre le catalogue officiel des visuels Power BI
